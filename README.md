@@ -4,6 +4,16 @@ Un navigateur web pour Windows, léger, carré, pensé pour les joueurs et pour 
 
 > Projet en cours de construction (version 0.1).
 
+## Télécharger
+
+1. Va dans [**Releases**](https://github.com/MonsieurPlot1/BakasableNav/releases/latest) et télécharge `BakasableNav.exe` (un seul fichier, rien à installer).
+2. Range-le où tu veux (Bureau, Documents…) et double-clique dessus.
+
+Il faut Windows 10 ou 11 en 64 bits.
+
+**Windows affiche « Windows a protégé votre ordinateur » ?** C'est normal pour un petit programme récent qui n'a pas de certificat payant.
+Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Le code complet est visible ici même, sur cette page.
+
 ## Ce qu'il fait
 
 - **Onglets** qui rétrécissent quand il y en a beaucoup, **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo), **thème sombre** aux angles droits.
@@ -43,6 +53,12 @@ Il faut Windows 10 ou 11 et le [SDK .NET 10](https://dotnet.microsoft.com/downlo
 
 ```powershell
 dotnet run
+```
+
+Pour fabriquer le fichier unique à partager (dans le dossier `publish`) :
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
 ```
 
 Les réglages et le profil sont rangés dans `%LOCALAPPDATA%\BakasableNav`.

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly DownloadManager _downloads;
 
     private CoreWebView2Environment? _env;
+    private string _pagesDir = string.Empty;
     private DateTime _downloadsPopupClosedAt;
     private BrowserTab? _active;
     private bool _startupCleanupDone;
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
         try
         {
             var profileDir = Path.Combine(AppSettings.DataDir, "Profil");
+            _pagesDir = PreparePagesFolder();
             _env = await CoreWebView2Environment.CreateAsync(null, profileDir);
 
             // Adresse passée au lancement (ex. lien ouvert depuis une autre appli) : on l'ouvre directement.
@@ -87,6 +89,23 @@ public partial class MainWindow : Window
                 "Bakasable Nav", MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
         }
+    }
+
+    /// <summary>
+    /// Les pages internes sont rangées dans le programme lui-même (un seul .exe à partager) :
+    /// au démarrage, on les recopie dans %LOCALAPPDATA%\BakasableNav\Pages pour que le moteur puisse les afficher.
+    /// </summary>
+    private static string PreparePagesFolder()
+    {
+        var dir = Path.Combine(AppSettings.DataDir, "Pages");
+        Directory.CreateDirectory(dir);
+        using var page = typeof(MainWindow).Assembly.GetManifestResourceStream("BakasableNav.Pages.newtab.html");
+        if (page != null)
+        {
+            using var file = File.Create(Path.Combine(dir, "newtab.html"));
+            page.CopyTo(file);
+        }
+        return dir;
     }
 
     private async Task<BrowserTab> CreateTabAsync(string? url, bool activate)
@@ -126,9 +145,7 @@ public partial class MainWindow : Window
         // Blocage des pisteurs : niveau le plus strict du moteur.
         core.Profile.PreferredTrackingPreventionLevel = CoreWebView2TrackingPreventionLevel.Strict;
 
-        core.SetVirtualHostNameToFolderMapping(NewTabHost,
-            Path.Combine(AppContext.BaseDirectory, "Pages"),
-            CoreWebView2HostResourceAccessKind.DenyCors);
+        core.SetVirtualHostNameToFolderMapping(NewTabHost, _pagesDir, CoreWebView2HostResourceAccessKind.DenyCors);
 
         core.DocumentTitleChanged += (_, _) => { tab.Title = TitleFor(core); RefreshIfActive(tab); };
         core.SourceChanged += (_, _) => RefreshIfActive(tab);

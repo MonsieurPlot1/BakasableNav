@@ -11,6 +11,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Bakasable Nav</Product>
     <Version>0.1.0</Version>
+    <Copyright>© 2026 MonsieurPlot1 — licence MIT</Copyright>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <!-- Seulement les textes système en français (les autres langues retombent sur l'anglais) : fichier plus léger. -->
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,8 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Pages internes (Nouvel onglet) copiées à côté du programme. -->
-    <None Update="Pages\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Pages internes rangées DANS le programme : la version à partager tient en un seul fichier .exe. -->
+    <EmbeddedResource Include="Pages\newtab.html" LogicalName="BakasableNav.Pages.newtab.html" />
   </ItemGroup>
 
 </Project>
