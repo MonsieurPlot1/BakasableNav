@@ -1,0 +1,52 @@
+# Bakasable Nav
+
+Un navigateur web pour Windows, léger, carré, pensé pour les joueurs et pour la vie privée.
+
+> Projet en cours de construction (version 0.1).
+
+## Ce qu'il fait
+
+- **Onglets** qui rétrécissent quand il y en a beaucoup, **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo), **thème sombre** aux angles droits.
+- **Pisteurs bloqués** : protection stricte du moteur.
+- **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
+- **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…
+- **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort et le navigateur passe en priorité basse. Un onglet qui joue du son n'est jamais endormi.
+- Le moteur n'enregistre **ni mots de passe ni formulaires**.
+- **Téléchargements rapides** ⬇ : les fichiers de 4 Mo et plus sont découpés en 8 morceaux téléchargés en même temps. Quand un morceau est fini, sa connexion vient aider le plus lent. Si le serveur refuse autant de connexions, le nombre baisse tout seul. Pause, reprise, annulation, et « Réessayer » qui reprend là où ça s'est arrêté.
+  - Les petits fichiers et les cas particuliers passent par le moteur du navigateur (avec SmartScreen).
+  - Chaque fichier reçoit la marque « vient d'Internet » : Windows et l'antivirus le vérifient à l'ouverture.
+
+## Prévu
+
+- Coffre à mots de passe chiffré.
+- Page de réglages, liste des sites gardés, favoris.
+
+## Raccourcis
+
+| Touche | Action |
+|---|---|
+| Ctrl+T | Nouvel onglet |
+| Ctrl+W / clic molette sur l'onglet | Fermer l'onglet |
+| Ctrl+L ou F6 | Aller dans la barre d'adresse |
+| Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
+| F5 ou Ctrl+R | Actualiser |
+| Alt+← / Alt+→ | Précédent / suivant |
+
+## Le moteur
+
+Bakasable Nav utilise **WebView2**, le moteur Chromium déjà intégré à Windows 10 et 11.
+Windows le met à jour tout seul, donc les failles de sécurité sont corrigées sans attendre une nouvelle version du navigateur.
+
+## Compiler et lancer
+
+Il faut Windows 10 ou 11 et le [SDK .NET 10](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet run
+```
+
+Les réglages et le profil sont rangés dans `%LOCALAPPDATA%\BakasableNav`.
+
+## Licence
+
+[MIT](LICENSE) : tu peux utiliser, modifier et repartager le code, en gardant la mention de l'auteur.

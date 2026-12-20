@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouvel onglet</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #0F1012; color: #E8E9EC;
+    font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .box { text-align: center; }
+  .logo { display: inline-flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 600; letter-spacing: .3px; }
+  .mark { width: 40px; height: 40px; background: #E3B969; color: #0F1012; display: grid; place-items: center; font-weight: 800; font-size: 22px; }
+  form { margin-top: 28px; }
+  input {
+    width: min(560px, 80vw); padding: 14px 16px; box-sizing: border-box;
+    background: #17181B; border: 1px solid #2A2C31; color: #E8E9EC;
+    font: inherit; font-size: 16px; outline: none;
+  }
+  input:hover { border-color: #3A3D44; }
+  input:focus { border-color: #E3B969; }
+  p { color: #8B8F98; font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="logo"><span class="mark">B</span>Bakasable Nav</div>
+    <form action="https://duckduckgo.com/" method="get">
+      <input name="q" placeholder="Rechercher avec DuckDuckGo" autocomplete="off" autofocus>
+    </form>
+    <p>Pisteurs bloqués · HTTPS forcé · Cookies effacés à la fermeture (sauf sites gardés ★)</p>
+  </div>
+</body>
+</html>

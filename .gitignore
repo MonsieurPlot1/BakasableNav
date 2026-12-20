@@ -1,0 +1,11 @@
+# Fichiers générés par la compilation
+bin/
+obj/
+publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+.vscode/
