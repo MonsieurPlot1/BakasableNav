@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -14,9 +16,11 @@ namespace BakasableNav;
 
 public partial class MainWindow : Window
 {
-    // Page « Nouvel onglet », servie depuis le dossier Pages du programme.
+    // Page « Nouvel onglet » : rangée dans le programme, servie directement depuis la mémoire
+    // (aucun fichier écrit sur le disque, et la version à partager tient en un seul .exe).
     private const string NewTabHost = "bakasable.example";
     private const string NewTabUrl = "https://" + NewTabHost + "/newtab.html";
+    private static readonly byte[] NewTabPage = LoadInternalPage("BakasableNav.Pages.newtab.html");
 
     private readonly ObservableCollection<BrowserTab> _tabs = new();
     private readonly AppSettings _settings = AppSettings.Load();
@@ -27,7 +31,6 @@ public partial class MainWindow : Window
     private readonly DownloadManager _downloads;
 
     private CoreWebView2Environment? _env;
-    private string _pagesDir = string.Empty;
     private DateTime _downloadsPopupClosedAt;
     private BrowserTab? _active;
     private bool _startupCleanupDone;
@@ -35,6 +38,7 @@ public partial class MainWindow : Window
     private bool _sleeping;
     private bool _minimized;
     private bool _fullScreen;
+    private bool _mica;
     private WindowState _stateBeforeFullScreen = WindowState.Normal;
 
     public MainWindow()
@@ -52,8 +56,37 @@ public partial class MainWindow : Window
         _sleepTimer.Tick += async (_, _) => await SleepIdleTabsAsync();
         StateChanged += (_, _) => OnWindowStateChanged();
         Loaded += async (_, _) => await StartAsync();
+        Appearance.Changed += OnAppearanceChanged;
+        Closed += (_, _) => Appearance.Changed -= OnAppearanceChanged;
         UpdateGameModeButton();
+        UpdateAddressMode();
     }
+
+    // La fenêtre Windows existe : on peut lui demander l'effet verre et les coins arrondis.
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _mica = WindowBackdrop.TryEnableMica(this, dark: !Appearance.IsLight);
+        OnWindowStateChanged();
+    }
+
+    // Windows est passé du mode clair au mode sombre (ou l'inverse) : les couleurs suivent toutes seules,
+    // il reste à prévenir Windows (Mica) et le moteur des pages.
+    private void OnAppearanceChanged()
+    {
+        WindowBackdrop.SetDarkMode(this, dark: !Appearance.IsLight);
+        foreach (var tab in _tabs)
+        {
+            tab.View.DefaultBackgroundColor = Appearance.ContentColor;
+        }
+        if ((_active ?? _tabs.FirstOrDefault())?.View.CoreWebView2 is { } core) ApplyColorScheme(core);
+    }
+
+    // Les sites et la page Nouvel onglet s'affichent en clair ou en sombre comme le navigateur.
+    private static void ApplyColorScheme(CoreWebView2 core) =>
+        core.Profile.PreferredColorScheme = Appearance.IsLight
+            ? CoreWebView2PreferredColorScheme.Light
+            : CoreWebView2PreferredColorScheme.Dark;
 
     // =====================================================================
     // Démarrage et onglets
@@ -64,7 +97,6 @@ public partial class MainWindow : Window
         try
         {
             var profileDir = Path.Combine(AppSettings.DataDir, "Profil");
-            _pagesDir = PreparePagesFolder();
             _env = await CoreWebView2Environment.CreateAsync(null, profileDir);
 
             // Adresse passée au lancement (ex. lien ouvert depuis une autre appli) : on l'ouvre directement.
@@ -91,21 +123,24 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Les pages internes sont rangées dans le programme lui-même (un seul .exe à partager) :
-    /// au démarrage, on les recopie dans %LOCALAPPDATA%\BakasableNav\Pages pour que le moteur puisse les afficher.
-    /// </summary>
-    private static string PreparePagesFolder()
+    // Lit une page interne rangée dans le programme (voir EmbeddedResource dans BakasableNav.csproj).
+    private static byte[] LoadInternalPage(string name)
     {
-        var dir = Path.Combine(AppSettings.DataDir, "Pages");
-        Directory.CreateDirectory(dir);
-        using var page = typeof(MainWindow).Assembly.GetManifestResourceStream("BakasableNav.Pages.newtab.html");
-        if (page != null)
-        {
-            using var file = File.Create(Path.Combine(dir, "newtab.html"));
-            page.CopyTo(file);
-        }
-        return dir;
+        using var page = typeof(MainWindow).Assembly.GetManifestResourceStream(name);
+        if (page == null) return Array.Empty<byte>();
+        using var copy = new MemoryStream();
+        page.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    // Le moteur demande une adresse de https://bakasable.example/ : on répond nous-mêmes, sans réseau.
+    private void ServeInternalPage(CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        if (_env == null || !Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)) return;
+        e.Response = uri.AbsolutePath == "/newtab.html" && NewTabPage.Length > 0
+            ? _env.CreateWebResourceResponse(new MemoryStream(NewTabPage, writable: false), 200, "OK",
+                "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
+            : _env.CreateWebResourceResponse(null, 404, "Not Found", "Content-Type: text/plain");
     }
 
     private async Task<BrowserTab> CreateTabAsync(string? url, bool activate)
@@ -113,7 +148,7 @@ public partial class MainWindow : Window
         var view = new WebView2
         {
             Visibility = Visibility.Hidden,
-            DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 15, 16, 18),
+            DefaultBackgroundColor = Appearance.ContentColor,
         };
         var tab = new BrowserTab(view) { HiddenSince = DateTime.UtcNow };
         PageHost.Children.Add(view);
@@ -144,8 +179,10 @@ public partial class MainWindow : Window
 
         // Blocage des pisteurs : niveau le plus strict du moteur.
         core.Profile.PreferredTrackingPreventionLevel = CoreWebView2TrackingPreventionLevel.Strict;
+        ApplyColorScheme(core);
 
-        core.SetVirtualHostNameToFolderMapping(NewTabHost, _pagesDir, CoreWebView2HostResourceAccessKind.DenyCors);
+        core.AddWebResourceRequestedFilter($"https://{NewTabHost}/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) => ServeInternalPage(e);
 
         core.DocumentTitleChanged += (_, _) => { tab.Title = TitleFor(core); RefreshIfActive(tab); };
         core.SourceChanged += (_, _) => RefreshIfActive(tab);
@@ -379,9 +416,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_downloads.HasActive &&
-            MessageBox.Show(this, "Des téléchargements sont en cours. Fermer quand même ? Ils seront annulés.",
-                "Bakasable Nav", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (_downloads.HasActive && !ConfirmDialog.Ask(this,
+                "Des téléchargements sont en cours",
+                "Si tu fermes Bakasable Nav maintenant, ils seront annulés.",
+                confirmText: "Fermer"))
         {
             e.Cancel = true;
             return;
@@ -501,7 +539,7 @@ public partial class MainWindow : Window
 
     private void UpdateGameModeButton()
     {
-        GameModeButton.Foreground = Res(_settings.GameMode ? "AccentBrush" : "MutedBrush");
+        Paint(GameModeButton, _settings.GameMode ? "AccentBrush" : "SecondaryLabelBrush");
         GameModeButton.ToolTip = _settings.GameMode
             ? "Mode jeu activé : les onglets cachés s'endorment après 10 s, et le navigateur passe en priorité basse quand tu réduis la fenêtre."
             : "Mode jeu désactivé : les onglets cachés s'endorment après 5 min.";
@@ -516,7 +554,9 @@ public partial class MainWindow : Window
         bool maximized = WindowState == WindowState.Maximized;
         // Une fenêtre sans cadre agrandie déborde un peu de l'écran : on compense.
         WindowFrame.Margin = maximized && !_fullScreen ? new Thickness(7) : new Thickness(0);
-        WindowFrame.BorderThickness = maximized || _fullScreen ? new Thickness(0) : new Thickness(1);
+        // Windows 11 dessine lui-même un fin contour arrondi ; sous Windows 10, on trace le nôtre.
+        bool ownBorder = !WindowBackdrop.IsWindows11 && !maximized && !_fullScreen;
+        WindowFrame.BorderThickness = ownBorder ? new Thickness(1) : new Thickness(0);
         MaxRestoreButton.Content = maximized ? "\uE923" : "\uE922";
         MaxRestoreButton.ToolTip = maximized ? "Restaurer" : "Agrandir";
 
@@ -549,9 +589,8 @@ public partial class MainWindow : Window
         _fullScreen = on;
 
         var bars = on ? Visibility.Collapsed : Visibility.Visible;
-        TabRow.Visibility = bars;
         ToolbarRow.Visibility = bars;
-        PageHost.Margin = on ? new Thickness(0) : new Thickness(3, 0, 3, 3);
+        TabBarRow.Visibility = bars;
 
         if (on)
         {
@@ -566,6 +605,8 @@ public partial class MainWindow : Window
         {
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanResize;
+            // Changer de style remet les boutons de fenêtre de Windows : on les recache (effet verre).
+            if (_mica) WindowBackdrop.HideNativeCaptionButtons(this);
             WindowState = WindowState.Normal;
             if (_stateBeforeFullScreen == WindowState.Maximized) WindowState = WindowState.Maximized;
             UpdateToolbar();
@@ -592,33 +633,35 @@ public partial class MainWindow : Window
         ForwardButton.IsEnabled = core?.CanGoForward ?? false;
         ReloadButton.IsEnabled = core != null;
 
+        bool empty = newTab || source.Length == 0 || source == "about:blank";
         if (!AddressBox.IsKeyboardFocusWithin)
-            AddressBox.Text = newTab || source == "about:blank" ? string.Empty : source;
+            AddressBox.Text = empty ? string.Empty : source;
 
-        if (newTab || source.Length == 0 || source == "about:blank")
+        // Au repos, la barre d'adresse montre juste le nom du site, centré (comme Safari).
+        var host = newTab ? null : HostOf(source);
+        if (empty)
         {
             LockGlyph.Text = "\uE721"; // loupe
-            LockGlyph.Foreground = Res("MutedBrush");
-            LockGlyph.ToolTip = null;
-        }
-        else if (source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            LockGlyph.Text = "\uE72E"; // cadenas
-            LockGlyph.Foreground = Res("MutedBrush");
-            LockGlyph.ToolTip = "Connexion sécurisée (HTTPS)";
+            Paint(LockGlyph, "SecondaryLabelBrush");
+            Paint(AddressDisplayText, "SecondaryLabelBrush");
+            AddressDisplayText.Text = "Rechercher ou saisir une adresse";
+            AddressFrame.ToolTip = null;
         }
         else
         {
-            LockGlyph.Text = "\uE7BA"; // attention
-            LockGlyph.Foreground = Res("WarningBrush");
-            LockGlyph.ToolTip = "Connexion non sécurisée";
+            // HTTPS demandé mais refusé par le site : pas de cadenas, puisque rien n'est sécurisé.
+            bool secure = source.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && _active?.HttpsFailedUrl == null;
+            LockGlyph.Text = secure ? "\uE72E" : "\uE7BA"; // cadenas ou attention
+            Paint(LockGlyph, secure ? "SecondaryLabelBrush" : "WarningBrush");
+            Paint(AddressDisplayText, "LabelBrush");
+            AddressDisplayText.Text = host != null ? DisplayHost(host) : source;
+            AddressFrame.ToolTip = secure ? "Connexion sécurisée (HTTPS)" : "Connexion non sécurisée : les données ne sont pas chiffrées";
         }
 
-        var host = newTab ? null : HostOf(source);
         bool kept = host != null && SiteHelper.IsKept(host, _settings.KeptSites);
         KeepButton.IsEnabled = host != null;
         KeepButton.Content = kept ? "\uE735" : "\uE734"; // étoile pleine / vide
-        KeepButton.Foreground = Res(kept ? "AccentBrush" : "TextBrush");
+        Paint(KeepButton, kept ? "AccentBrush" : "LabelBrush");
         KeepButton.ToolTip = host == null
             ? "Garder un site : tu y restes connecté"
             : kept
@@ -637,7 +680,25 @@ public partial class MainWindow : Window
 
     private void FocusPage() => _active?.View.Focus();
 
-    private Brush Res(string key) => (Brush)FindResource(key);
+    // Couleur liée au thème : elle change toute seule quand Windows passe en clair ou en sombre.
+    private static void Paint(FrameworkElement element, string brushKey) =>
+        element.SetResourceReference(TextElement.ForegroundProperty, brushKey);
+
+    // « www.exemple.com » s'affiche « exemple.com ».
+    private static string DisplayHost(string host) =>
+        host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+
+    // Barre d'adresse : le nom du site centré au repos, le champ de saisie quand on tape dedans.
+    private void UpdateAddressMode()
+    {
+        bool editing = AddressBox.IsKeyboardFocusWithin;
+        AddressBox.Opacity = editing ? 1 : 0;
+        AddressDisplay.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        EditGlyph.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        AddressPlaceholder.Visibility = editing && AddressBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        AddressRing.Visibility = editing ? Visibility.Visible : Visibility.Hidden;
+        AddressFrame.SetResourceReference(Border.BackgroundProperty, editing ? "FieldFocusedBrush" : "GlassFillBrush");
+    }
 
     private static bool IsNewTabUrl(string url) =>
         url.StartsWith("https://" + NewTabHost + "/", StringComparison.OrdinalIgnoreCase);
@@ -661,9 +722,9 @@ public partial class MainWindow : Window
         var progress = _downloads.OverallProgress;
         int running = _downloads.Items.Count(i => i.State == DownloadState.Downloading);
 
-        DownloadsButton.Foreground = Res(running > 0 ? "AccentBrush" : "TextBrush");
+        Paint(DownloadsButton, running > 0 ? "AccentBrush" : "LabelBrush");
         DownloadsProgressTrack.Visibility = progress.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        DownloadsProgressFill.Width = 20 * Math.Clamp(progress ?? 0, 0, 1);
+        DownloadsProgressFill.Width = DownloadsProgressTrack.Width * Math.Clamp(progress ?? 0, 0, 1);
         DownloadsButton.ToolTip = running switch
         {
             0 => "Téléchargements",
@@ -800,7 +861,21 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddressBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => AddressBox.SelectAll();
+    private void AddressBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        AddressBox.SelectAll();
+        UpdateAddressMode();
+    }
+
+    private void AddressBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        UpdateAddressMode();
+        // Clic ailleurs dans le navigateur : on remet l'adresse de la page si on a tapé sans valider.
+        // (Si on passe juste à une autre fenêtre, on garde ce qui a été tapé.)
+        if (e.NewFocus != null) UpdateToolbar();
+    }
+
+    private void AddressBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateAddressMode();
 
     // Premier clic dans la barre d'adresse : tout sélectionner (au lieu de placer le curseur).
     private void AddressBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

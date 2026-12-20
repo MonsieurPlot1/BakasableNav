@@ -1,6 +1,6 @@
 # Bakasable Nav
 
-Un navigateur web pour Windows, léger, carré, pensé pour les joueurs et pour la vie privée.
+Un navigateur web pour Windows, léger, soigné, pensé pour les joueurs et pour la vie privée.
 
 > Projet en cours de construction (version 0.1).
 
@@ -16,7 +16,13 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 
 ## Ce qu'il fait
 
-- **Onglets** qui rétrécissent quand il y en a beaucoup, **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo), **thème sombre** aux angles droits.
+- **Onglets** de même largeur sous la barre d'outils, et **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo).
+- **Design inspiré des règles d'Apple** (Human Interface Guidelines), adapté à Windows :
+  - adresse au centre, avec juste le nom du site au repos ;
+  - boutons regroupés dans des pilules arrondies ;
+  - effet verre Mica de Windows 11 ;
+  - thème **clair ou sombre qui suit Windows**.
+  - Les polices et icônes d'Apple ne sont autorisées que sur les appareils Apple : le navigateur utilise donc celles de Windows (Segoe UI Variable, Segoe Fluent Icons).
 - **Pisteurs bloqués** : protection stricte du moteur.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…

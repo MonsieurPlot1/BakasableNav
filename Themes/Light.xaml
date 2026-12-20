@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Couleurs du thème clair (Windows en mode clair).
+        Textes en noir translucide (85 %, 60 %), groupes de boutons en « verre » blanc.
+        L'accent sable est plus foncé qu'en mode sombre pour rester lisible sur fond clair.
+        Même liste de clés que Dark.xaml.
+    -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F3F3F3" />
+    <SolidColorBrush x:Key="ContentBackgroundBrush" Color="#F5F5F7" />
+
+    <SolidColorBrush x:Key="LabelBrush" Color="#D9000000" />
+    <SolidColorBrush x:Key="SecondaryLabelBrush" Color="#99000000" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#1A000000" />
+
+    <!-- « Verre » des groupes de boutons et de la barre d'adresse -->
+    <SolidColorBrush x:Key="GlassFillBrush" Color="#B3FFFFFF" />
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#17000000" />
+    <SolidColorBrush x:Key="HoverFillBrush" Color="#0F000000" />
+    <SolidColorBrush x:Key="PressedFillBrush" Color="#1C000000" />
+    <SolidColorBrush x:Key="SelectedTabBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FieldFocusedBrush" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#A87A2A" />
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#99A87A2A" />
+
+    <SolidColorBrush x:Key="WarningBrush" Color="#C93400" />
+    <SolidColorBrush x:Key="WarningFillBrush" Color="#1FC93400" />
+    <SolidColorBrush x:Key="WarningLineBrush" Color="#40C93400" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="DestructiveBrush" Color="#D70015" />
+
+    <SolidColorBrush x:Key="PopoverBrush" Color="#FBFBFB" />
+    <SolidColorBrush x:Key="PopoverBorderBrush" Color="#2B000000" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#1A000000" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4D000000" />
+
+</ResourceDictionary>

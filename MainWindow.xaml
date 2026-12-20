@@ -5,21 +5,25 @@
         Title="Bakasable Nav"
         Width="1280" Height="800" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource LabelBrush}"
+        FontFamily="{StaticResource TextFont}"
         FontSize="13">
 
-    <!-- Fenêtre sans cadre Windows : on dessine nous-mêmes la barre du haut. -->
+    <!--
+        Fenêtre sans cadre Windows : on dessine nous-mêmes le haut de la fenêtre.
+        Toute la zone des barres (52 px d'outils + 40 px d'onglets) sert à déplacer la fenêtre.
+        Sous Windows 11, l'effet verre Mica est activé au démarrage (voir Appearance.cs).
+    -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="38"
-                      ResizeBorderThickness="5"
+        <WindowChrome CaptionHeight="92"
+                      ResizeBorderThickness="6"
                       GlassFrameThickness="0"
                       CornerRadius="0"
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Border x:Name="WindowFrame" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+    <Border x:Name="WindowFrame" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -28,75 +32,93 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Ligne 1 : logo, onglets, boutons de la fenêtre -->
-            <Grid x:Name="TabRow" Grid.Row="0" Height="38">
+            <!-- Ligne 1 : barre d'outils, à la manière de Safari (navigation, adresse au centre, actions) -->
+            <Grid x:Name="ToolbarRow" Grid.Row="0" Height="52">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Width="20" Height="20" Margin="12,0,10,0"
-                        VerticalAlignment="Center" Background="{StaticResource AccentBrush}">
-                    <TextBlock Text="B" FontWeight="Bold" FontSize="12"
-                               Foreground="{StaticResource BackgroundBrush}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <!-- Groupe de gauche : précédent, suivant, actualiser -->
+                <Border Grid.Column="0" Margin="12,0,0,0" Style="{StaticResource GlassGroup}"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BackButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE72B;" Click="Back_Click" ToolTip="Précédent (Alt+←)" />
+                        <Button x:Name="ForwardButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE72A;" Click="Forward_Click" ToolTip="Suivant (Alt+→)" />
+                        <Button x:Name="ReloadButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE72C;" Click="Reload_Click" ToolTip="Actualiser (F5)" />
+                    </StackPanel>
                 </Border>
 
-                <DockPanel Grid.Column="1" LastChildFill="False">
-                    <ItemsControl x:Name="TabStrip" DockPanel.Dock="Left"
-                                  WindowChrome.IsHitTestVisibleInChrome="True">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <local:ShrinkTabPanel ReservedWidth="44" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border x:Name="TabBorder" Height="38" Background="Transparent"
-                                        BorderThickness="0,2,0,0" BorderBrush="Transparent"
-                                        MouseDown="Tab_MouseDown" ToolTip="{Binding Title}">
-                                    <Grid Margin="12,0,4,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="TabTitle" Text="{Binding Title}"
-                                                   Foreground="{StaticResource MutedBrush}"
-                                                   VerticalAlignment="Center" FontSize="12.5"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <Button Grid.Column="1" Style="{StaticResource IconButton}"
-                                                Width="24" Height="24" FontSize="9"
-                                                Content="&#xE711;" Click="TabClose_Click"
-                                                ToolTip="Fermer l'onglet (Ctrl+W)" />
-                                    </Grid>
+                <!-- Barre d'adresse au centre, en pilule : le nom du site au repos, l'adresse complète quand on tape -->
+                <Grid x:Name="AddressArea" Grid.Column="1" Height="38" MaxWidth="720" Margin="12,0"
+                      WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Border x:Name="AddressRing" Margin="-3" CornerRadius="22" BorderThickness="3"
+                            BorderBrush="{DynamicResource FocusRingBrush}" Visibility="Hidden" IsHitTestVisible="False" />
+                    <Border x:Name="AddressFrame" CornerRadius="19" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource GlassFillBrush}" BorderBrush="{DynamicResource GlassBorderBrush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="EditGlyph" Grid.Column="0" Visibility="Collapsed"
+                                       FontFamily="{StaticResource IconFont}" FontSize="12" Text="&#xE721;"
+                                       Margin="15,1,8,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                            <TextBox x:Name="AddressBox" Grid.Column="1" Style="{StaticResource AddressBoxStyle}"
+                                     Opacity="0"
+                                     KeyDown="AddressBox_KeyDown"
+                                     GotKeyboardFocus="AddressBox_GotKeyboardFocus"
+                                     LostKeyboardFocus="AddressBox_LostKeyboardFocus"
+                                     TextChanged="AddressBox_TextChanged"
+                                     PreviewMouseLeftButtonDown="AddressBox_PreviewMouseLeftButtonDown" />
+                            <TextBlock x:Name="AddressPlaceholder" Grid.Column="1" Visibility="Collapsed"
+                                       Margin="2,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}"
+                                       Text="Rechercher ou saisir une adresse" />
+                            <StackPanel x:Name="AddressDisplay" Grid.ColumnSpan="2" Margin="16,0"
+                                        Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        IsHitTestVisible="False">
+                                <TextBlock x:Name="LockGlyph" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                           Margin="0,1,7,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryLabelBrush}" Text="&#xE721;" />
+                                <TextBlock x:Name="AddressDisplayText" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Groupe de droite : garder le site, téléchargements, mode jeu -->
+                <Border Grid.Column="2" Margin="0,0,10,0" Style="{StaticResource GlassGroup}"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="KeepButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE734;" Click="Keep_Click" />
+                        <Button x:Name="DownloadsButton" Style="{StaticResource ToolbarButton}"
+                                Click="Downloads_Click" ToolTip="Téléchargements">
+                            <Grid Width="32" Height="32">
+                                <TextBlock Text="&#xE896;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Border x:Name="DownloadsProgressTrack" Width="16" Height="3" CornerRadius="1.5"
+                                        Margin="0,0,0,4" VerticalAlignment="Bottom" Visibility="Collapsed"
+                                        Background="{DynamicResource TrackBrush}">
+                                    <Border x:Name="DownloadsProgressFill" Width="0" CornerRadius="1.5"
+                                            HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" />
                                 </Border>
-                                <DataTemplate.Triggers>
-                                    <Trigger SourceName="TabBorder" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource HoverBrush}" />
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource SurfaceBrush}" />
-                                        <Setter TargetName="TabBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                        <Setter TargetName="TabTitle" Property="Foreground" Value="{StaticResource TextBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsAsleep}" Value="True">
-                                        <Setter TargetName="TabTitle" Property="Opacity" Value="0.45" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="GameModeButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE7FC;" Click="GameMode_Click" />
+                    </StackPanel>
+                </Border>
 
-                    <Button x:Name="NewTabButton" DockPanel.Dock="Left"
-                            Style="{StaticResource IconButton}" Width="38" Height="38"
-                            Content="&#xE710;" Click="NewTab_Click"
-                            ToolTip="Nouvel onglet (Ctrl+T)"
-                            WindowChrome.IsHitTestVisibleInChrome="True" />
-                </DockPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
+                <!-- Boutons de la fenêtre, à leur place habituelle sous Windows -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE921;"
                             Click="Minimize_Click" ToolTip="Réduire" />
                     <Button x:Name="MaxRestoreButton" Style="{StaticResource CaptionButton}"
@@ -106,133 +128,194 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Ligne 2 : navigation, barre d'adresse, boutons -->
-            <Border x:Name="ToolbarRow" Grid.Row="1" Height="44"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-                <DockPanel Margin="6,0" LastChildFill="True">
-                    <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                            Content="&#xE72B;" Click="Back_Click" ToolTip="Précédent (Alt+←)" />
-                    <Button x:Name="ForwardButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                            Content="&#xE72A;" Click="Forward_Click" ToolTip="Suivant (Alt+→)" />
-                    <Button x:Name="ReloadButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                            Content="&#xE72C;" Click="Reload_Click" ToolTip="Actualiser (F5)" />
+            <!-- Ligne 2 : les onglets, tous de la même largeur, comme dans Safari -->
+            <Border x:Name="TabBarRow" Grid.Row="1" Height="40"
+                    BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="10,0,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                    <Button x:Name="GameModeButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                            Content="&#xE7FC;" Click="GameMode_Click" />
-                    <Button x:Name="DownloadsButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                            Click="Downloads_Click" ToolTip="Téléchargements">
-                        <Grid Width="36" Height="32">
-                            <TextBlock Text="&#xE896;" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border x:Name="DownloadsProgressTrack" Width="20" Height="2" Margin="0,0,0,4"
-                                    VerticalAlignment="Bottom" Background="{StaticResource LineBrush}" Visibility="Collapsed">
-                                <Border x:Name="DownloadsProgressFill" Width="0" HorizontalAlignment="Left"
-                                        Background="{StaticResource AccentBrush}" />
-                            </Border>
-                        </Grid>
-                    </Button>
-                    <Button x:Name="KeepButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                            Content="&#xE734;" Click="Keep_Click" />
+                    <ItemsControl x:Name="TabStrip" Grid.Column="0" VerticalAlignment="Center"
+                                  WindowChrome.IsHitTestVisibleInChrome="True">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <local:ShrinkTabPanel MinTabWidth="120" MaxTabWidth="100000" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="TabBorder" Height="30" Margin="2,0" CornerRadius="15"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        SnapsToDevicePixels="True"
+                                        MouseDown="Tab_MouseDown" ToolTip="{Binding Title}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="30" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="TabClose" Grid.Column="0" Style="{StaticResource TabCloseButton}"
+                                                Margin="4,0,0,0" Visibility="Hidden"
+                                                Content="&#xE711;" Click="TabClose_Click"
+                                                ToolTip="Fermer l'onglet (Ctrl+W)" />
+                                        <TextBlock x:Name="TabTitle" Grid.Column="1" Text="{Binding Title}"
+                                                   FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                        <TextBlock x:Name="SleepGlyph" Grid.Column="2" Visibility="Collapsed"
+                                                   FontFamily="{StaticResource IconFont}" FontSize="10" Text="&#xE708;"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource SecondaryLabelBrush}"
+                                                   ToolTip="Onglet endormi pour économiser la mémoire. Il se réveille dès que tu cliques dessus." />
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="TabBorder" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource HoverFillBrush}" />
+                                        <Setter TargetName="TabClose" Property="Visibility" Value="Visible" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectedTabBrush}" />
+                                        <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}" />
+                                        <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource LabelBrush}" />
+                                        <Setter TargetName="TabClose" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsAsleep}" Value="True">
+                                        <Setter TargetName="TabTitle" Property="Opacity" Value="0.6" />
+                                        <Setter TargetName="SleepGlyph" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                    <Border Margin="6,7" Style="{StaticResource AddressFrameStyle}">
+                    <Button x:Name="NewTabButton" Grid.Column="1" Margin="6,0,0,0"
+                            Style="{StaticResource ToolbarButton}" Width="30" Height="30" FontSize="13"
+                            Content="&#xE710;" Click="NewTab_Click" ToolTip="Nouvel onglet (Ctrl+T)"
+                            WindowChrome.IsHitTestVisibleInChrome="True" />
+                </Grid>
+            </Border>
+
+            <!-- Ligne 3 : message intégré (site sans HTTPS), plutôt qu'une fenêtre d'alerte -->
+            <Border x:Name="InfoBar" Grid.Row="2" Visibility="Collapsed" Margin="12,8,12,8" Padding="14,6,6,6"
+                    CornerRadius="14" BorderThickness="1"
+                    Background="{DynamicResource WarningFillBrush}" BorderBrush="{DynamicResource WarningLineBrush}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" FontSize="14"
+                               Text="&#xE7BA;" Margin="0,0,12,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningBrush}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" FontSize="10"
+                            Content="&#xE711;" Click="InfoClose_Click" ToolTip="Masquer" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Margin="12,0,6,0"
+                            Content="Ouvrir quand même" Click="InfoHttp_Click"
+                            ToolTip="La connexion ne sera pas chiffrée : n'y tape pas de mot de passe." />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12">
+                        <Run FontWeight="SemiBold" Text="Connexion non sécurisée." />
+                        <Run Text="Ce site ne propose pas HTTPS : Bakasable Nav l'a bloqué pour te protéger." />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <!-- Panneau des téléchargements : une bulle avec une flèche qui pointe vers le bouton ⬇ -->
+            <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}"
+                   Placement="Bottom" HorizontalOffset="-300" VerticalOffset="4"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Grid Margin="16,0,16,28">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="9" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Ombre douce, dessinée à part pour garder un texte bien net -->
+                    <Border Grid.Row="1" CornerRadius="14" Background="{DynamicResource PopoverBrush}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.3" Color="Black" />
+                        </Border.Effect>
+                    </Border>
+
+                    <Border Grid.Row="1" Width="360" CornerRadius="14" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
                         <DockPanel>
-                            <TextBlock x:Name="LockGlyph" DockPanel.Dock="Left"
-                                       FontFamily="{StaticResource IconFont}" FontSize="12"
-                                       Margin="10,0,6,0" VerticalAlignment="Center"
-                                       Foreground="{StaticResource MutedBrush}" Text="&#xE721;" />
-                            <TextBox x:Name="AddressBox" Style="{StaticResource AddressBoxStyle}"
-                                     KeyDown="AddressBox_KeyDown"
-                                     GotKeyboardFocus="AddressBox_GotKeyboardFocus"
-                                     PreviewMouseLeftButtonDown="AddressBox_PreviewMouseLeftButtonDown" />
+                            <DockPanel DockPanel.Dock="Top" Margin="16,10,8,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" Content="&#xE838;"
+                                        Click="OpenDownloadsFolder_Click" ToolTip="Ouvrir le dossier des téléchargements" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" Content="&#xE74D;"
+                                        Click="ClearDownloads_Click" ToolTip="Retirer de la liste les téléchargements finis" />
+                                <TextBlock Text="Téléchargements" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock x:Name="DownloadsEmpty" DockPanel.Dock="Top" Margin="16,0,16,16" TextWrapping="Wrap"
+                                       FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}"
+                                       Text="Aucun téléchargement pour l'instant. Les gros fichiers se téléchargent en plusieurs morceaux à la fois, pour aller plus vite." />
+                            <ScrollViewer MaxHeight="440" Margin="0,0,0,6"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer.Resources>
+                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+                                </ScrollViewer.Resources>
+                                <ItemsControl x:Name="DownloadList" Margin="6,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="Row" CornerRadius="9" Padding="10,8,6,8" Background="Transparent">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding FileName}" ToolTip="{Binding FilePath}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <ProgressBar Style="{StaticResource CapsuleProgress}" Margin="0,6,0,5"
+                                                                     Value="{Binding Percent, Mode=OneWay}"
+                                                                     Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="11" TextWrapping="Wrap"
+                                                                   Margin="0,2,0,0"
+                                                                   Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE769;" ToolTip="Mettre en pause"
+                                                                Click="DownloadPause_Click"
+                                                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE768;" ToolTip="Reprendre"
+                                                                Click="DownloadResume_Click"
+                                                                Visibility="{Binding CanResume, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE72C;" ToolTip="Réessayer (reprend là où ça s'est arrêté)"
+                                                                Click="DownloadRetry_Click"
+                                                                Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE8E5;" ToolTip="Ouvrir le fichier"
+                                                                Click="DownloadOpen_Click"
+                                                                Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE838;" ToolTip="Afficher dans le dossier"
+                                                                Click="DownloadShowInFolder_Click"
+                                                                Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource SmallRoundButton}" Content="&#xE711;" ToolTip="Annuler le téléchargement"
+                                                                Click="DownloadCancel_Click"
+                                                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverFillBrush}" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
                         </DockPanel>
                     </Border>
-                </DockPanel>
-            </Border>
 
-            <!-- Ligne 3 : barre d'information (site sans HTTPS) -->
-            <Border x:Name="InfoBar" Grid.Row="2" Visibility="Collapsed" Padding="12,6"
-                    Background="{StaticResource InfoBackBrush}"
-                    BorderBrush="{StaticResource InfoLineBrush}" BorderThickness="0,0,0,1">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" FontSize="10"
-                            Content="&#xE711;" Click="InfoClose_Click" ToolTip="Masquer" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Margin="8,0"
-                            Content="Ouvrir quand même (non sécurisé)" Click="InfoHttp_Click" />
-                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
-                               Foreground="{StaticResource InfoTextBrush}"
-                               Text="Ce site ne propose pas de connexion sécurisée (HTTPS). Bakasable Nav l'a bloqué pour te protéger." />
-                </DockPanel>
-            </Border>
-
-            <!-- Panneau des téléchargements (s'ouvre sous le bouton ⬇) -->
-            <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}"
-                   Placement="Bottom" HorizontalOffset="-344" VerticalOffset="6"
-                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="None">
-                <Border Width="380" Background="{StaticResource SurfaceBrush}"
-                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="14,8,6,8">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE838;"
-                                    Click="OpenDownloadsFolder_Click" ToolTip="Ouvrir le dossier des téléchargements" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;"
-                                    Click="ClearDownloads_Click" ToolTip="Retirer de la liste les téléchargements finis" />
-                            <TextBlock Text="Téléchargements" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock x:Name="DownloadsEmpty" DockPanel.Dock="Top" Margin="14,0,14,16" TextWrapping="Wrap"
-                                   Foreground="{StaticResource MutedBrush}"
-                                   Text="Aucun téléchargement pour l'instant. Les gros fichiers sont téléchargés en plusieurs morceaux à la fois." />
-                        <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="DownloadList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="14,10,8,10">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding FileName}" ToolTip="{Binding FilePath}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <ProgressBar Style="{StaticResource ThinProgress}" Margin="0,7,0,6"
-                                                                 Value="{Binding Percent, Mode=OneWay}"
-                                                                 Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
-                                                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" TextWrapping="Wrap"
-                                                               Foreground="{StaticResource MutedBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE769;" ToolTip="Pause"
-                                                            Click="DownloadPause_Click"
-                                                            Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE768;" ToolTip="Reprendre"
-                                                            Click="DownloadResume_Click"
-                                                            Visibility="{Binding CanResume, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE72C;" ToolTip="Réessayer (reprend là où ça s'est arrêté)"
-                                                            Click="DownloadRetry_Click"
-                                                            Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE8E5;" ToolTip="Ouvrir le fichier"
-                                                            Click="DownloadOpen_Click"
-                                                            Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE838;" ToolTip="Afficher dans le dossier"
-                                                            Click="DownloadShowInFolder_Click"
-                                                            Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE711;" ToolTip="Annuler"
-                                                            Click="DownloadCancel_Click"
-                                                            Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
-                </Border>
+                    <!-- Flèche : chevauche le bord du panneau pour se fondre avec lui -->
+                    <Path Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right"
+                          Margin="0,0,35,0" Data="M0,10 L9,0.5 L18,10"
+                          Fill="{DynamicResource PopoverBrush}" Stroke="{DynamicResource PopoverBorderBrush}"
+                          StrokeThickness="1" />
+                </Grid>
             </Popup>
 
             <!-- Ligne 4 : les pages web (un moteur WebView2 par onglet, un seul visible) -->
-            <Grid x:Name="PageHost" Grid.Row="3" Margin="3,0,3,3"
-                  Background="{StaticResource BackgroundBrush}" />
+            <Grid x:Name="PageHost" Grid.Row="3" Background="{DynamicResource ContentBackgroundBrush}" />
         </Grid>
     </Border>
 </Window>
