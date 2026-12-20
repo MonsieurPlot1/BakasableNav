@@ -10,7 +10,7 @@
     <AssemblyName>BakasableNav</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Bakasable Nav</Product>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Copyright>© 2026 MonsieurPlot1 — licence MIT</Copyright>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <!-- Seulement les textes système en français (les autres langues retombent sur l'anglais) : fichier plus léger. -->
