@@ -467,7 +467,25 @@ public partial class MainWindow : Window
                 bool hidden = tab != _active || _minimized;
                 if (core == null || tab.IsAsleep || !hidden) continue;
                 if (DateTime.UtcNow - tab.HiddenSince < delay) continue;
-                if (core.IsDocumentPlayingAudio) continue; // on ne coupe jamais ta musique
+                if (core.IsDocumentPlayingAudio)
+                {
+                    // On ne coupe jamais ta musique. En mode jeu, l'onglet est seulement mis au régime :
+                    // le moteur vide ses caches et range sa mémoire plus souvent, mais le son continue.
+                    if (_settings.GameMode && !tab.IsLightened)
+                    {
+                        try
+                        {
+                            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+                            tab.IsLightened = true;
+                            DebugLog.Write("Onglet allégé (il joue du son)");
+                        }
+                        catch (Exception)
+                        {
+                            // Onglet fermé entre-temps : rien à faire.
+                        }
+                    }
+                    continue;
+                }
 
                 try
                 {
@@ -500,6 +518,7 @@ public partial class MainWindow : Window
             // Rien de grave : la page se réveille aussi toute seule en redevenant visible.
         }
         tab.IsAsleep = false;
+        tab.IsLightened = false;
     }
 
     private void LowerBrowserPriority()
@@ -541,7 +560,7 @@ public partial class MainWindow : Window
     {
         Paint(GameModeButton, _settings.GameMode ? "AccentBrush" : "SecondaryLabelBrush");
         GameModeButton.ToolTip = _settings.GameMode
-            ? "Mode jeu activé : les onglets cachés s'endorment après 10 s, et le navigateur passe en priorité basse quand tu réduis la fenêtre."
+            ? "Mode jeu activé : les onglets cachés s'endorment après 10 s (celui qui joue du son est seulement allégé). Quand tu réduis la fenêtre, le navigateur passe en priorité basse et rend sa mémoire à Windows."
             : "Mode jeu désactivé : les onglets cachés s'endorment après 5 min.";
     }
 
@@ -568,7 +587,12 @@ public partial class MainWindow : Window
                 _active.View.Visibility = Visibility.Hidden;
                 _active.HiddenSince = DateTime.UtcNow;
             }
-            if (_settings.GameMode) LowerBrowserPriority();
+            if (_settings.GameMode)
+            {
+                LowerBrowserPriority();
+                // Une fois la fenêtre bien réduite, on rend à Windows la mémoire du programme lui-même.
+                Dispatcher.InvokeAsync(MemoryHelper.FreeOwnMemory, DispatcherPriority.ApplicationIdle);
+            }
         }
         else if (WindowState != WindowState.Minimized && _minimized)
         {

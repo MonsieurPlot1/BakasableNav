@@ -26,7 +26,7 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 - **Pisteurs bloqués** : protection stricte du moteur.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…
-- **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort et le navigateur passe en priorité basse. Un onglet qui joue du son n'est jamais endormi.
+- **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort, le navigateur passe en priorité basse et rend sa propre mémoire à Windows. Un onglet qui joue du son n'est jamais endormi : il est seulement allégé, et ta musique continue.
 - Le moteur n'enregistre **ni mots de passe ni formulaires**.
 - **Téléchargements rapides** ⬇ : les fichiers de 4 Mo et plus sont découpés en 8 morceaux téléchargés en même temps. Quand un morceau est fini, sa connexion vient aider le plus lent. Si le serveur refuse autant de connexions, le nombre baisse tout seul. Pause, reprise, annulation, et « Réessayer » qui reprend là où ça s'est arrêté.
   - Les petits fichiers et les cas particuliers passent par le moteur du navigateur (avec SmartScreen).
@@ -36,6 +36,7 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 
 - Coffre à mots de passe chiffré.
 - Page de réglages, liste des sites gardés, favoris.
+- Bloqueur de pubs : moins de mémoire et des pages plus légères. Sur YouTube, les pubs sont plus difficiles à bloquer durablement.
 
 ## Raccourcis
 

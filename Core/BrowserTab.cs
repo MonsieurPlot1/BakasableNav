@@ -23,6 +23,9 @@ public sealed class BrowserTab : INotifyPropertyChanged
     /// <summary>Onglet endormi par le mode jeu (ne consomme presque plus rien).</summary>
     public bool IsAsleep { get => _isAsleep; set => Set(ref _isAsleep, value); }
 
+    /// <summary>Onglet caché qui joue du son : pas endormi (la musique continue), mais mis au régime.</summary>
+    public bool IsLightened { get; set; }
+
     /// <summary>Depuis quand l'onglet est caché (pour savoir quand l'endormir).</summary>
     public DateTime HiddenSince { get; set; }
 
