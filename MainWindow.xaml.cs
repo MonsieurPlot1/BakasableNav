@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         _downloads.Changed += UpdateDownloadsButton;
         DownloadsPopup.Closed += (_, _) => _downloadsPopupClosedAt = DateTime.UtcNow;
         UpdateDownloadsButton();
+        InitAdBlock();
 
         _sleepTimer.Tick += async (_, _) => await SleepIdleTabsAsync();
         StateChanged += (_, _) => OnWindowStateChanged();
@@ -181,8 +182,13 @@ public partial class MainWindow : Window
         core.Profile.PreferredTrackingPreventionLevel = CoreWebView2TrackingPreventionLevel.Strict;
         ApplyColorScheme(core);
 
-        core.AddWebResourceRequestedFilter($"https://{NewTabHost}/*", CoreWebView2WebResourceContext.All);
-        core.WebResourceRequested += (_, e) => ServeInternalPage(e);
+        // Le moteur nous montre chaque demande : on sert la page Nouvel onglet et on bloque les pubs
+        // (voir MainWindow.AdBlock.cs).
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) => OnWebResourceRequested(tab, e);
+
+        // Petit haut-parleur sur l'onglet qui fait du bruit (voir MainWindow.Audio.cs).
+        HookAudio(tab, core);
 
         core.DocumentTitleChanged += (_, _) => { tab.Title = TitleFor(core); RefreshIfActive(tab); };
         core.SourceChanged += (_, _) => RefreshIfActive(tab);
@@ -313,6 +319,7 @@ public partial class MainWindow : Window
         }
 
         RememberOrigin(e.Uri);
+        OnAdBlockNavigation(tab, uri, e.IsRedirected);
 
         // On quitte le site bloqué : on retire la barre. (Le moteur réessaie tout seul
         // le même site toutes les quelques secondes : dans ce cas la barre reste.)
@@ -694,6 +701,7 @@ public partial class MainWindow : Window
 
         InfoBar.Visibility = _active?.HttpsFailedUrl != null && !_fullScreen ? Visibility.Visible : Visibility.Collapsed;
         Title = _active == null ? "Bakasable Nav" : $"{_active.Title} – Bakasable Nav";
+        UpdateAdBlockUi();
     }
 
     private void FocusAddressBar()

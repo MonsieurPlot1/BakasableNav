@@ -10,6 +10,8 @@ public sealed class BrowserTab : INotifyPropertyChanged
     private string _title = "Nouvel onglet";
     private bool _isActive;
     private bool _isAsleep;
+    private bool _isPlayingAudio;
+    private bool _isMuted;
 
     public BrowserTab(WebView2 view) => View = view;
 
@@ -21,7 +23,29 @@ public sealed class BrowserTab : INotifyPropertyChanged
     public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
 
     /// <summary>Onglet endormi par le mode jeu (ne consomme presque plus rien).</summary>
-    public bool IsAsleep { get => _isAsleep; set => Set(ref _isAsleep, value); }
+    public bool IsAsleep
+    {
+        get => _isAsleep;
+        set { if (Set(ref _isAsleep, value)) Raise(nameof(ShowSpeaker)); }
+    }
+
+    // --- Son de l'onglet ---
+    /// <summary>La page de l'onglet joue du son en ce moment.</summary>
+    public bool IsPlayingAudio
+    {
+        get => _isPlayingAudio;
+        set { if (Set(ref _isPlayingAudio, value)) Raise(nameof(ShowSpeaker)); }
+    }
+
+    /// <summary>Le son de l'onglet est coupé.</summary>
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set { if (Set(ref _isMuted, value)) Raise(nameof(ShowSpeaker)); }
+    }
+
+    /// <summary>Montrer le petit haut-parleur : l'onglet joue du son (ou est coupé), et n'est pas endormi.</summary>
+    public bool ShowSpeaker => (IsPlayingAudio || IsMuted) && !IsAsleep;
 
     /// <summary>Onglet caché qui joue du son : pas endormi (la musique continue), mais mis au régime.</summary>
     public bool IsLightened { get; set; }
@@ -40,12 +64,22 @@ public sealed class BrowserTab : INotifyPropertyChanged
     /// <summary>Adresse HTTP bloquée parce que le site ne sait pas faire de HTTPS.</summary>
     public string? HttpsFailedUrl { get; set; }
 
+    // --- Bloqueur de pubs ---
+    /// <summary>Site de la page affichée : une demande vers un autre site est « tierce ».</summary>
+    public string? PageHost { get; set; }
+
+    /// <summary>Pubs et pisteurs bloqués sur la page actuelle.</summary>
+    public int BlockedCount { get; set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Set<T>(ref T storage, T value, [CallerMemberName] string? name = null)
+    private bool Set<T>(ref T storage, T value, [CallerMemberName] string? name = null)
     {
-        if (EqualityComparer<T>.Default.Equals(storage, value)) return;
+        if (EqualityComparer<T>.Default.Equals(storage, value)) return false;
         storage = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        return true;
     }
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

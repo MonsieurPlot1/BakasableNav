@@ -23,6 +23,7 @@
     <SolidColorBrush x:Key="FieldFocusedBrush" Color="#2C2C2E" />
 
     <SolidColorBrush x:Key="AccentBrush" Color="#E3B969" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#1C1C1E" />
     <SolidColorBrush x:Key="FocusRingBrush" Color="#B3E3B969" />
 
     <SolidColorBrush x:Key="WarningBrush" Color="#FF9F0A" />

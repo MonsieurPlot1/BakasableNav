@@ -22,6 +22,9 @@ public sealed class AppSettings
     /// <summary>Nombre de connexions en parallèle pour les gros téléchargements.</summary>
     public int DownloadConnections { get; set; } = 8;
 
+    /// <summary>Sites où le bloqueur de pubs est en pause (le site ne marchait pas bien avec).</summary>
+    public HashSet<string> AdBlockPausedSites { get; set; } = new();
+
     /// <summary>Moteur de recherche ({0} = ce qui est tapé).</summary>
     public string SearchUrl { get; set; } = "https://duckduckgo.com/?q={0}";
 

@@ -94,10 +94,26 @@
                     </Border>
                 </Grid>
 
-                <!-- Groupe de droite : garder le site, téléchargements, mode jeu -->
+                <!-- Groupe de droite : bloqueur de pubs, garder le site, téléchargements, mode jeu -->
                 <Border Grid.Column="2" Margin="0,0,10,0" Style="{StaticResource GlassGroup}"
                         WindowChrome.IsHitTestVisibleInChrome="True">
                     <StackPanel Orientation="Horizontal">
+                        <Button x:Name="AdBlockButton" Style="{StaticResource ToolbarButton}" Click="AdBlock_Click">
+                            <Grid Width="32" Height="32">
+                                <TextBlock x:Name="AdBlockGlyph" Text="&#xEA18;"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <!-- Pastille : nombre de pubs et pisteurs bloqués sur la page -->
+                                <Border x:Name="AdBlockBadge" Visibility="Collapsed"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,0,0"
+                                        MinWidth="15" Height="14" CornerRadius="7" Padding="3,0"
+                                        Background="{DynamicResource AccentBrush}" IsHitTestVisible="False">
+                                    <TextBlock x:Name="AdBlockBadgeText" FontFamily="{StaticResource TextFont}"
+                                               FontSize="9" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OnAccentBrush}" />
+                                </Border>
+                            </Grid>
+                        </Button>
                         <Button x:Name="KeepButton" Style="{StaticResource ToolbarButton}"
                                 Content="&#xE734;" Click="Keep_Click" />
                         <Button x:Name="DownloadsButton" Style="{StaticResource ToolbarButton}"
@@ -169,9 +185,21 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource SecondaryLabelBrush}"
                                                    ToolTip="Onglet endormi pour économiser la mémoire. Il se réveille dès que tu cliques dessus." />
+                                        <Button x:Name="TabSpeaker" Grid.Column="2" Style="{StaticResource TabCloseButton}"
+                                                FontSize="10" Click="TabSpeaker_Click"
+                                                Visibility="{Binding ShowSpeaker, Converter={StaticResource BoolToVis}}" />
                                     </Grid>
                                 </Border>
                                 <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="False">
+                                        <Setter TargetName="TabSpeaker" Property="Content" Value="&#xE767;" />
+                                        <Setter TargetName="TabSpeaker" Property="ToolTip" Value="Couper le son de l'onglet" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                        <Setter TargetName="TabSpeaker" Property="Content" Value="&#xE74F;" />
+                                        <Setter TargetName="TabSpeaker" Property="ToolTip" Value="Remettre le son de l'onglet" />
+                                        <Setter TargetName="TabSpeaker" Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+                                    </DataTrigger>
                                     <Trigger SourceName="TabBorder" Property="IsMouseOver" Value="True">
                                         <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource HoverFillBrush}" />
                                         <Setter TargetName="TabClose" Property="Visibility" Value="Visible" />
@@ -307,6 +335,56 @@
                     </Border>
 
                     <!-- Flèche : chevauche le bord du panneau pour se fondre avec lui -->
+                    <Path Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right"
+                          Margin="0,0,35,0" Data="M0,10 L9,0.5 L18,10"
+                          Fill="{DynamicResource PopoverBrush}" Stroke="{DynamicResource PopoverBorderBrush}"
+                          StrokeThickness="1" />
+                </Grid>
+            </Popup>
+
+            <!-- Panneau du bloqueur de pubs : même bulle, avec une flèche vers le bouclier -->
+            <Popup x:Name="AdBlockPopup" PlacementTarget="{Binding ElementName=AdBlockButton}"
+                   Placement="Bottom" HorizontalOffset="-240" VerticalOffset="4"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Grid Margin="16,0,16,28">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="9" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="1" CornerRadius="14" Background="{DynamicResource PopoverBrush}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.3" Color="Black" />
+                        </Border.Effect>
+                    </Border>
+
+                    <Border Grid.Row="1" Width="300" CornerRadius="14" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
+                        <StackPanel Margin="16,12,16,14">
+                            <TextBlock Text="Bloqueur de pubs" FontSize="13" FontWeight="Bold" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock x:Name="AdBlockCount" FontFamily="{StaticResource DisplayFont}"
+                                           FontSize="26" FontWeight="SemiBold" Text="0" />
+                                <TextBlock x:Name="AdBlockCountLabel" Margin="8,0,0,5" VerticalAlignment="Bottom"
+                                           FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}"
+                                           Text="pubs et pisteurs bloqués sur cette page" />
+                            </StackPanel>
+
+                            <Border Height="1" Margin="0,12" Background="{DynamicResource SeparatorBrush}" />
+
+                            <CheckBox x:Name="AdBlockSiteSwitch" Style="{StaticResource ToggleSwitch}"
+                                      Checked="AdBlockSiteSwitch_Changed" Unchecked="AdBlockSiteSwitch_Changed"
+                                      Content="Bloquer les pubs" />
+                            <TextBlock Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}"
+                                       Text="Si un site ne marche plus bien, coupe le blocage pour lui seul : la page se recharge." />
+
+                            <TextBlock x:Name="AdBlockStatus" Margin="0,12,0,0" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                        </StackPanel>
+                    </Border>
+
                     <Path Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right"
                           Margin="0,0,35,0" Data="M0,10 L9,0.5 L18,10"
                           Fill="{DynamicResource PopoverBrush}" Stroke="{DynamicResource PopoverBorderBrush}"

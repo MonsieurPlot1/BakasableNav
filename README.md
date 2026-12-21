@@ -24,6 +24,14 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
   - thème **clair ou sombre qui suit Windows**.
   - Les polices et icônes d'Apple ne sont autorisées que sur les appareils Apple : le navigateur utilise donc celles de Windows (Segoe UI Variable, Segoe Fluent Icons).
 - **Pisteurs bloqués** : protection stricte du moteur.
+- **Bloqueur de pubs** 🛡 : les demandes vers les serveurs de pubs et de pistage sont refusées.
+  - Il utilise les listes EasyList, EasyPrivacy et Liste FR, téléchargées au premier lancement depuis easylist.to puis mises à jour tous les 4 jours.
+  - Le bouclier affiche le nombre d'éléments bloqués sur la page.
+  - Si un site ne marche plus bien, un interrupteur coupe le blocage pour ce site seulement.
+  - Limites :
+    - une pub bloquée peut laisser un emplacement vide ;
+    - les pubs vidéo de YouTube passent encore.
+- **Son des onglets** 🔊 : un petit haut-parleur apparaît sur l'onglet qui fait du bruit. Un clic coupe ou remet le son.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…
 - **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort, le navigateur passe en priorité basse et rend sa propre mémoire à Windows. Un onglet qui joue du son n'est jamais endormi : il est seulement allégé, et ta musique continue.
@@ -36,7 +44,6 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 
 - Coffre à mots de passe chiffré.
 - Page de réglages, liste des sites gardés, favoris.
-- Bloqueur de pubs : moins de mémoire et des pages plus légères. Sur YouTube, les pubs sont plus difficiles à bloquer durablement.
 
 ## Raccourcis
 
