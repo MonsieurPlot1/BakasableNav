@@ -100,13 +100,24 @@ public partial class MainWindow : Window
             var profileDir = Path.Combine(AppSettings.DataDir, "Profil");
             _env = await CoreWebView2Environment.CreateAsync(null, profileDir);
 
-            // Adresse passée au lancement (ex. lien ouvert depuis une autre appli) : on l'ouvre directement.
-            var args = Environment.GetCommandLineArgs();
-            var startUrl = args.Length > 1 ? AddressHelper.ToUrl(args[1], _settings.SearchUrl) : null;
+            // Adresses passées au lancement (lien ouvert depuis une autre appli, ou onglets rouverts
+            // après une mise à jour) : une par onglet, le premier au premier plan.
+            var startUrls = Environment.GetCommandLineArgs().Skip(1)
+                .Select(a => AddressHelper.ToUrl(a, _settings.SearchUrl))
+                .OfType<string>()
+                .ToList();
 
-            await CreateTabAsync(startUrl ?? NewTabUrl, activate: true);
-            if (startUrl == null) FocusAddressBar();
+            if (startUrls.Count == 0)
+            {
+                await CreateTabAsync(NewTabUrl, activate: true);
+                FocusAddressBar();
+            }
+            for (int i = 0; i < startUrls.Count; i++)
+            {
+                await CreateTabAsync(startUrls[i], activate: i == 0);
+            }
             _sleepTimer.Start();
+            InitUpdater();
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -431,6 +442,7 @@ public partial class MainWindow : Window
                 confirmText: "Fermer"))
         {
             e.Cancel = true;
+            Updater.CancelRestart(); // on reste ouvert : pas de mise à jour maintenant
             return;
         }
 

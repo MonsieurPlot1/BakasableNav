@@ -94,10 +94,12 @@
                     </Border>
                 </Grid>
 
-                <!-- Groupe de droite : bloqueur de pubs, garder le site, téléchargements, mode jeu -->
+                <!-- Groupe de droite : mise à jour (si prête), bloqueur de pubs, garder le site, téléchargements, mode jeu -->
                 <Border Grid.Column="2" Margin="0,0,10,0" Style="{StaticResource GlassGroup}"
                         WindowChrome.IsHitTestVisibleInChrome="True">
                     <StackPanel Orientation="Horizontal">
+                        <Button x:Name="UpdateButton" Style="{StaticResource AccentPillButton}"
+                                Visibility="Collapsed" Margin="0,0,4,0" Click="Update_Click" />
                         <Button x:Name="AdBlockButton" Style="{StaticResource ToolbarButton}" Click="AdBlock_Click">
                             <Grid Width="32" Height="32">
                                 <TextBlock x:Name="AdBlockGlyph" Text="&#xEA18;"

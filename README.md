@@ -2,12 +2,13 @@
 
 Un navigateur web pour Windows, léger, soigné, pensé pour les joueurs et pour la vie privée.
 
-> Projet en cours de construction (version 0.1).
+> Projet en cours de construction (version 0.3).
 
 ## Télécharger
 
 1. Va dans [**Releases**](https://github.com/MonsieurPlot1/BakasableNav/releases/latest) et télécharge `BakasableNav.exe` (un seul fichier, rien à installer).
 2. Range-le où tu veux (Bureau, Documents…) et double-clique dessus.
+3. C'est tout : à partir de la version 0.3.0, le navigateur se met à jour tout seul.
 
 Il faut Windows 10 ou 11 en 64 bits.
 
@@ -37,6 +38,11 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
     - une pub bloquée peut laisser un emplacement vide ;
     - YouTube change souvent sa façon de faire : le script devra parfois être mis à jour.
 - **Son des onglets** 🔊 : un petit haut-parleur apparaît sur l'onglet qui fait du bruit. Un clic coupe ou remet le son.
+- **Mises à jour automatiques** : peu après le lancement, le navigateur demande à GitHub s'il existe une nouvelle version. Seule l'adresse IP de ton PC est vue par GitHub, comme pour n'importe quelle page.
+  - S'il y en a une, elle se télécharge en fond, et on vérifie que le fichier est bien celui publié ici (empreinte SHA-256).
+  - Un bouton **Mettre à jour** apparaît : un clic redémarre le navigateur dans la nouvelle version, avec tes onglets.
+  - Si tu ne cliques pas, elle s'installe toute seule au lancement suivant. Rien ne redémarre jamais en pleine partie.
+  - Si le fichier est rangé dans un dossier protégé (comme Program Files), le bouton **Nouvelle version** ouvre la page de téléchargement à la place.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…
 - **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort, le navigateur passe en priorité basse et rend sa propre mémoire à Windows. Un onglet qui joue du son n'est jamais endormi : il est seulement allégé, et ta musique continue.
@@ -81,6 +87,13 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ```
 
 Les réglages et le profil sont rangés dans `%LOCALAPPDATA%\BakasableNav`.
+
+Pour sortir une mise à jour :
+1. Augmente `<Version>` dans `BakasableNav.csproj`.
+2. Fabrique le fichier unique comme ci-dessus.
+3. Crée une Release GitHub avec l'étiquette `vX.Y.Z` (la même version) et le fichier joint `BakasableNav.exe`. Ce nom exact compte.
+
+Les navigateurs déjà installés la trouvent tout seuls.
 
 ## Licence
 
