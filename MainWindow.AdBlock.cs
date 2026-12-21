@@ -18,6 +18,13 @@ public partial class MainWindow
     // Page vide : un cadre de pub bloqué reste blanc au lieu d'afficher une erreur.
     private static readonly byte[] EmptyHtml = "<!DOCTYPE html><title></title>"u8.ToArray();
 
+    // YouTube sert ses pubs depuis ses propres serveurs : les listes ne suffisent pas.
+    // Un script (Pages/youtube.js) est ajouté au début de chaque page et retire les pubs de YouTube.
+    private static readonly string YouTubeScript =
+        System.Text.Encoding.UTF8.GetString(LoadInternalPage("BakasableNav.Pages.youtube.js"));
+    private const string YouTubeSite = "youtube.com";
+    private const string YouTubeMessage = "bakasable:yt-ads:";
+
     private readonly FilterListStore _filters = new(Path.Combine(AppSettings.DataDir, "Filtres"));
     private DateTime _adBlockPopupClosedAt;
     private bool _updatingAdBlockUi;
@@ -87,6 +94,49 @@ public partial class MainWindow
         _ => AdResourceKind.Other,
     };
 
+    // Installe le script YouTube dans l'onglet, ou le retire si tu as mis YouTube en pause.
+    private async Task SyncYouTubeScriptAsync(BrowserTab tab, CoreWebView2 core)
+    {
+        if (YouTubeScript.Length == 0) return;
+        bool Paused() => _settings.AdBlockPausedSites.Contains(YouTubeSite);
+        try
+        {
+            if (!Paused() && tab.YouTubeScriptId == null)
+            {
+                tab.YouTubeScriptId = string.Empty; // ajout en cours : pas de second ajout
+                var id = await core.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeScript);
+                tab.YouTubeScriptId = id;
+                if (!Paused()) return;
+            }
+            if (Paused() && !string.IsNullOrEmpty(tab.YouTubeScriptId))
+            {
+                core.RemoveScriptToExecuteOnDocumentCreated(tab.YouTubeScriptId);
+                tab.YouTubeScriptId = null;
+            }
+        }
+        catch (Exception)
+        {
+            tab.YouTubeScriptId = null; // onglet fermé entre-temps
+        }
+    }
+
+    // Le script YouTube nous dit combien de pubs il a retirées : on les ajoute au compteur du bouclier.
+    private void OnWebMessageReceived(BrowserTab tab, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        // Seul notre script, sur YouTube, parle au navigateur : tout le reste est ignoré.
+        var host = HostOf(e.Source);
+        if (host == null || SiteHelper.SiteOf(host) != YouTubeSite) return;
+
+        string? text;
+        try { text = e.TryGetWebMessageAsString(); }
+        catch (Exception) { return; }
+        if (text == null || !text.StartsWith(YouTubeMessage, StringComparison.Ordinal)) return;
+        if (!int.TryParse(text.AsSpan(YouTubeMessage.Length), out int count) || count is <= 0 or > 1000) return;
+
+        tab.BlockedCount += count;
+        if (tab == _active) UpdateAdBlockUi();
+    }
+
     // Nouvelle page dans l'onglet : on repart de zéro pour le compteur.
     private void OnAdBlockNavigation(BrowserTab tab, Uri uri, bool redirected)
     {
@@ -135,20 +185,26 @@ public partial class MainWindow
     }
 
     // Interrupteur basculé à la souris, au clavier (Espace) ou par un lecteur d'écran.
-    private void AdBlockSiteSwitch_Changed(object sender, RoutedEventArgs e)
+    private async void AdBlockSiteSwitch_Changed(object sender, RoutedEventArgs e)
     {
         if (_updatingAdBlockUi) return;
-        var core = _active?.View.CoreWebView2;
+        var tab = _active;
+        var core = tab?.View.CoreWebView2;
         var host = HostOf(core?.Source ?? string.Empty);
-        if (_active == null || core == null || host == null) return;
+        if (tab == null || core == null || host == null) return;
 
         var site = SiteHelper.SiteOf(host);
         if (AdBlockSiteSwitch.IsChecked == true) _settings.AdBlockPausedSites.Remove(site);
         else _settings.AdBlockPausedSites.Add(site);
         _settings.Save();
 
+        // YouTube : on ajoute ou retire aussi le script anti-pubs, dans tous les onglets.
+        if (site == YouTubeSite)
+            foreach (var t in _tabs.ToList())
+                if (t.View.CoreWebView2 is { } c) await SyncYouTubeScriptAsync(t, c);
+
         // On recharge la page pour que le changement se voie tout de suite.
-        _active.BlockedCount = 0;
+        tab.BlockedCount = 0;
         core.Reload();
         UpdateAdBlockUi();
     }

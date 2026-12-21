@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         await view.EnsureCoreWebView2Async(_env);
         var core = view.CoreWebView2;
         ConfigureTab(tab, core);
+        await SyncYouTubeScriptAsync(tab, core); // avant la première page (voir MainWindow.AdBlock.cs)
 
         // Au premier démarrage : on efface les cookies restés d'une session qui aurait planté.
         if (!_startupCleanupDone)
@@ -186,6 +187,7 @@ public partial class MainWindow : Window
         // (voir MainWindow.AdBlock.cs).
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) => OnWebResourceRequested(tab, e);
+        core.WebMessageReceived += (_, e) => OnWebMessageReceived(tab, e);
 
         // Petit haut-parleur sur l'onglet qui fait du bruit (voir MainWindow.Audio.cs).
         HookAudio(tab, core);

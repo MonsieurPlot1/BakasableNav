@@ -71,6 +71,9 @@ public sealed class BrowserTab : INotifyPropertyChanged
     /// <summary>Pubs et pisteurs bloqués sur la page actuelle.</summary>
     public int BlockedCount { get; set; }
 
+    /// <summary>Numéro du script anti-pubs YouTube installé dans cet onglet (null : pas installé).</summary>
+    public string? YouTubeScriptId { get; set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool Set<T>(ref T storage, T value, [CallerMemberName] string? name = null)

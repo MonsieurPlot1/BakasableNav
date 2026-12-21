@@ -27,10 +27,15 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 - **Bloqueur de pubs** 🛡 : les demandes vers les serveurs de pubs et de pistage sont refusées.
   - Il utilise les listes EasyList, EasyPrivacy et Liste FR, téléchargées au premier lancement depuis easylist.to puis mises à jour tous les 4 jours.
   - Le bouclier affiche le nombre d'éléments bloqués sur la page.
+  - **YouTube** : YouTube envoie ses pubs depuis ses propres serveurs, donc les listes ne suffisent pas. Un petit script, ajouté aux pages YouTube, s'en charge :
+    - il retire les pubs vidéo avant que le lecteur les voie ;
+    - il cache les encarts « Sponsorisé » ;
+    - il passe tout seul une pub qui arriverait quand même ;
+    - il enlève la fenêtre « les bloqueurs de pubs ne sont pas autorisés ».
   - Si un site ne marche plus bien, un interrupteur coupe le blocage pour ce site seulement.
   - Limites :
     - une pub bloquée peut laisser un emplacement vide ;
-    - les pubs vidéo de YouTube passent encore.
+    - YouTube change souvent sa façon de faire : le script devra parfois être mis à jour.
 - **Son des onglets** 🔊 : un petit haut-parleur apparaît sur l'onglet qui fait du bruit. Un clic coupe ou remet le son.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…

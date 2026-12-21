@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- Pages internes rangées DANS le programme : la version à partager tient en un seul fichier .exe. -->
     <EmbeddedResource Include="Pages\newtab.html" LogicalName="BakasableNav.Pages.newtab.html" />
+    <!-- Script anti-pubs ajouté aux pages YouTube (voir MainWindow.AdBlock.cs). -->
+    <EmbeddedResource Include="Pages\youtube.js" LogicalName="BakasableNav.Pages.youtube.js" />
   </ItemGroup>
 
 </Project>
