@@ -2,7 +2,7 @@
 
 Un navigateur web pour Windows, léger, soigné, pensé pour les joueurs et pour la vie privée.
 
-> Projet en cours de construction (version 0.4).
+> Projet en cours de construction (version 0.5).
 
 ## Télécharger
 
