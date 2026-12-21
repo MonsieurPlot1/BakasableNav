@@ -18,6 +18,9 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 ## Ce qu'il fait
 
 - **Onglets** de même largeur sous la barre d'outils, et **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo).
+  - Quand il y en a beaucoup, la molette fait défiler la barre des onglets.
+  - Une seule fenêtre : relancer le navigateur, ou ouvrir un lien avec lui, ajoute un onglet à celle qui est déjà ouverte.
+  - Si le moteur des pages plante, il redémarre tout seul et rouvre tes onglets.
 - **Recherche Bakasable** 🔎 : la barre d'adresse et la page Nouvel onglet répondent elles-mêmes à certaines choses. Tout est calculé sur ton PC, rien n'est envoyé pendant que tu tapes.
   - **Raccourcis** : `yt minecraft` cherche sur YouTube, `wiki volcan` sur Wikipédia. Le mot tout seul ouvre le site.
     - Fournis : `yt` YouTube, `tw` Twitch, `wiki` Wikipédia, `g` Google, `img` images, `gmap` Google Maps, `trad` traduction, `stm` Steam, `rbx` Roblox, `rdt` Reddit, `gh` GitHub, `amz` Amazon.
@@ -39,6 +42,7 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 - **Bloqueur de pubs** 🛡 : les demandes vers les serveurs de pubs et de pistage sont refusées.
   - Il utilise les listes EasyList, EasyPrivacy et Liste FR, téléchargées au premier lancement depuis easylist.to puis mises à jour tous les 4 jours.
   - Le bouclier affiche le nombre d'éléments bloqués sur la page.
+  - Les fenêtres qui s'ouvrent toutes seules, sans que tu aies cliqué, sont bloquées aussi.
   - **YouTube** : YouTube envoie ses pubs depuis ses propres serveurs, donc les listes ne suffisent pas. Un petit script, ajouté aux pages YouTube, s'en charge :
     - il retire les pubs vidéo avant que le lecteur les voie ;
     - il cache les encarts « Sponsorisé » ;
@@ -56,10 +60,13 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
   - Si le fichier est rangé dans un dossier protégé (comme Program Files), le bouton **Nouvelle version** ouvre la page de téléchargement à la place.
 - **HTTPS forcé** : un site en HTTP est ouvert en HTTPS. Si le site ne sait pas faire, une barre te prévient et te laisse choisir.
 - **Cookies effacés à la fermeture**, ainsi que les données des sites visités, le cache et l'historique. Seuls les sites que tu gardes avec l'étoile ★ sont épargnés, pour rester connecté à Discord, Steam…
+  - Si le PC s'éteint avec le navigateur ouvert, le ménage est fait au lancement suivant.
 - **Mode jeu** 🎮 (activé par défaut) : les onglets cachés s'endorment après 10 secondes. Quand tu réduis la fenêtre, tout s'endort, le navigateur passe en priorité basse et rend sa propre mémoire à Windows. Un onglet qui joue du son n'est jamais endormi : il est seulement allégé, et ta musique continue.
 - Le moteur n'enregistre **ni mots de passe ni formulaires**.
 - **Téléchargements rapides** ⬇ : les fichiers de 4 Mo et plus sont découpés en 8 morceaux téléchargés en même temps. Quand un morceau est fini, sa connexion vient aider le plus lent. Si le serveur refuse autant de connexions, le nombre baisse tout seul. Pause, reprise, annulation, et « Réessayer » qui reprend là où ça s'est arrêté.
   - Les petits fichiers et les cas particuliers passent par le moteur du navigateur (avec SmartScreen).
+  - Si le lien a expiré, « Réessayer » en redemande un au site et continue le même fichier.
+  - Fermer l'onglet n'arrête pas le téléchargement. Fermer le navigateur demande d'abord ton accord.
   - Chaque fichier reçoit la marque « vient d'Internet » : Windows et l'antivirus le vérifient à l'ouverture.
 
 ## Prévu
@@ -76,6 +83,7 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 | Ctrl+L ou F6 | Aller dans la barre d'adresse |
 | Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
 | F5 ou Ctrl+R | Actualiser |
+| Échap | Fermer la bulle ouverte, ou quitter la barre d'adresse |
 | Alt+← / Alt+→ | Précédent / suivant |
 
 ## Le moteur

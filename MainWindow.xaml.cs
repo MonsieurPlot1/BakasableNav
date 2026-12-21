@@ -25,16 +25,23 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<BrowserTab> _tabs = new();
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly HashSet<string> _httpAllowedHosts = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _visitedOrigins = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _badCertificateHosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly VisitedOrigins _visited = new();
     private readonly Dictionary<int, ProcessPriorityClass> _savedPriorities = new();
     private readonly DispatcherTimer _sleepTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DownloadManager _downloads;
+    private readonly List<BrowserTab> _parked = new(); // onglets fermés dont un téléchargement continue
 
     private CoreWebView2Environment? _env;
-    private DateTime _downloadsPopupClosedAt;
+    private BubbleToggle _downloadsBubble = null!;
     private BrowserTab? _active;
     private bool _startupCleanupDone;
+    private bool _closePending;     // on nous a demandé de fermer
+    private bool _pageClosedItself; // … mais c'était seulement une page qui fermait son onglet
+    private bool _closing;          // fermeture acceptée, nettoyage en cours
     private bool _closingDone;
+    private bool _recovering;       // le moteur a planté, on le relance
+    private DateTime _lastEngineCrash;
     private bool _sleeping;
     private bool _minimized;
     private bool _fullScreen;
@@ -46,15 +53,19 @@ public partial class MainWindow : Window
         // La couleur choisie, avant que la fenêtre se dessine (pas d'éclair de la couleur par défaut).
         Accent.Set(Accent.FromHex(_settings.AccentColor) ?? Accent.Default);
         InitializeComponent();
+        // Petit écran ou zoom Windows élevé : la barre du haut ne doit pas dépasser.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         InitAccent();
         InitSearch();
         TabStrip.ItemsSource = _tabs;
 
-        _downloads = new DownloadManager(_settings);
+        _downloads = new DownloadManager(_settings) { AnyCore = () => (_active ?? _tabs.FirstOrDefault())?.Core };
         DownloadList.ItemsSource = _downloads.Items;
         _downloads.DownloadAdded += () => DownloadsPopup.IsOpen = true;
         _downloads.Changed += UpdateDownloadsButton;
-        DownloadsPopup.Closed += (_, _) => _downloadsPopupClosedAt = DateTime.UtcNow;
+        _downloads.Changed += () => { if (_parked.Count > 0) Dispatcher.InvokeAsync(() => ReleaseParked()); };
+        _downloadsBubble = new BubbleToggle(DownloadsPopup, DownloadsButton);
         UpdateDownloadsButton();
         InitAdBlock();
 
@@ -84,7 +95,7 @@ public partial class MainWindow : Window
         {
             tab.View.DefaultBackgroundColor = Appearance.ContentColor;
         }
-        if ((_active ?? _tabs.FirstOrDefault())?.View.CoreWebView2 is { } core) ApplyColorScheme(core);
+        if ((_active ?? _tabs.FirstOrDefault())?.Core is { } core) ApplyColorScheme(core);
     }
 
     // Les sites et la page Nouvel onglet s'affichent en clair ou en sombre comme le navigateur.
@@ -97,12 +108,13 @@ public partial class MainWindow : Window
     // Démarrage et onglets
     // =====================================================================
 
+    private static string ProfileDir => Path.Combine(AppSettings.DataDir, "Profil");
+
     private async Task StartAsync()
     {
         try
         {
-            var profileDir = Path.Combine(AppSettings.DataDir, "Profil");
-            _env = await CoreWebView2Environment.CreateAsync(null, profileDir);
+            _env = await CoreWebView2Environment.CreateAsync(null, ProfileDir);
 
             // Adresses passées au lancement (lien ouvert depuis une autre appli, ou onglets rouverts
             // après une mise à jour) : une par onglet, le premier au premier plan.
@@ -113,8 +125,9 @@ public partial class MainWindow : Window
 
             if (startUrls.Count == 0)
             {
-                await CreateTabAsync(NewTabUrl, activate: true);
+                var first = CreateTabAsync(NewTabUrl, activate: true);
                 FocusAddressBar();
+                await first;
             }
             for (int i = 0; i < startUrls.Count; i++)
             {
@@ -172,32 +185,72 @@ public partial class MainWindow : Window
                $"--accent-text:{Accent.ToHex(a)};--ring:rgba({a.R},{a.G},{a.B},.45)}}";
     }
 
-    private async Task<BrowserTab> CreateTabAsync(string? url, bool activate)
+    /// <summary>
+    /// Ouvre un onglet. Il s'affiche tout de suite ; la page arrive dès que son moteur est prêt.
+    /// Renvoie null si l'onglet a été fermé entre-temps.
+    /// </summary>
+    private async Task<BrowserTab?> CreateTabAsync(string? url, bool activate, BrowserTab? opener = null)
     {
         var view = new WebView2
         {
             Visibility = Visibility.Hidden,
             DefaultBackgroundColor = Appearance.ContentColor,
         };
-        var tab = new BrowserTab(view) { HiddenSince = DateTime.UtcNow };
+        var tab = new BrowserTab(view) { HiddenSince = DateTime.UtcNow, StartUrl = url, Url = url ?? string.Empty, Opener = opener };
         PageHost.Children.Add(view);
         _tabs.Add(tab);
-
-        await view.EnsureCoreWebView2Async(_env);
-        var core = view.CoreWebView2;
-        ConfigureTab(tab, core);
-        await SyncYouTubeScriptAsync(tab, core); // avant la première page (voir MainWindow.AdBlock.cs)
-
-        // Au premier démarrage : on efface les cookies restés d'une session qui aurait planté.
-        if (!_startupCleanupDone)
-        {
-            _startupCleanupDone = true;
-            await CleanupAsync(core, deep: false);
-        }
-
         if (activate) ActivateTab(tab);
-        if (url != null) core.Navigate(url);
-        return tab;
+
+        try
+        {
+            await view.EnsureCoreWebView2Async(_env);
+            if (!_tabs.Contains(tab) || tab.Core is not { } core) return null;
+            ConfigureTab(tab, core);
+            await SyncYouTubeScriptAsync(tab, core); // avant la première page (voir MainWindow.AdBlock.cs)
+
+            // Au démarrage : on efface ce qui reste d'une session qui n'a pas pu faire son ménage
+            // (PC éteint avec le navigateur ouvert, plantage).
+            if (!_startupCleanupDone)
+            {
+                _startupCleanupDone = true;
+                await CleanupAsync(core, deep: _visited.LeftFromLastSession);
+            }
+
+            if (!_tabs.Contains(tab)) return null;
+            if (tab.StartUrl is { } start) OpenUrl(tab, start);
+            tab.StartUrl = null;
+            RefreshIfActive(tab);
+            return tab;
+        }
+        catch (Exception)
+        {
+            if (!_tabs.Contains(tab)) return null; // fermé pendant sa création
+            RemoveTab(tab);                        // pas d'onglet mort dans la barre
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Ouvre une adresse dans un onglet, tout de suite ou dès que son moteur est prêt.
+    /// Renvoie false si le moteur refuse l'adresse.
+    /// </summary>
+    private static bool OpenUrl(BrowserTab tab, string url)
+    {
+        if (tab.Core is not { } core)
+        {
+            tab.StartUrl = url;
+            return true;
+        }
+        try
+        {
+            core.Navigate(url);
+            return true;
+        }
+        catch (Exception)
+        {
+            tab.PendingUpgradeFrom = null;
+            return false;
+        }
     }
 
     private void ConfigureTab(BrowserTab tab, CoreWebView2 core)
@@ -213,7 +266,9 @@ public partial class MainWindow : Window
 
         // Le moteur nous montre chaque demande : on sert la page Nouvel onglet et on bloque les pubs
         // (voir MainWindow.AdBlock.cs).
-        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        // « Document » : aussi pour les cadres d'un autre site posés dans la page (lecteurs vidéo, pubs).
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
+            CoreWebView2WebResourceRequestSourceKinds.Document);
         core.WebResourceRequested += (_, e) => OnWebResourceRequested(tab, e);
         core.WebMessageReceived += (_, e) => OnWebMessageReceived(tab, e);
 
@@ -221,46 +276,127 @@ public partial class MainWindow : Window
         HookAudio(tab, core);
 
         core.DocumentTitleChanged += (_, _) => { tab.Title = TitleFor(core); RefreshIfActive(tab); };
-        core.SourceChanged += (_, _) => RefreshIfActive(tab);
+        core.SourceChanged += (_, _) => { tab.Url = core.Source; RefreshIfActive(tab); };
         core.HistoryChanged += (_, _) => RefreshIfActive(tab);
         core.NavigationStarting += (_, e) => OnNavigationStarting(tab, core, e);
-        core.NavigationCompleted += (_, e) => OnNavigationCompleted(tab, e);
+        core.NavigationCompleted += (_, e) => OnNavigationCompleted(tab, core, e);
         core.FrameNavigationStarting += (_, e) => RememberOrigin(e.Uri);
-        core.NewWindowRequested += OnNewWindowRequested;
-        core.WindowCloseRequested += (_, _) => CloseTab(tab);
-        core.ContainsFullScreenElementChanged += (_, _) => SetFullScreen(core.ContainsFullScreenElement);
+        core.NewWindowRequested += (_, e) => OnNewWindowRequested(tab, e);
+        core.WindowCloseRequested += (_, _) => OnPageClosedItself(tab);
+        core.ProcessFailed += (_, e) => OnProcessFailed(e);
+        core.ServerCertificateErrorDetected += (_, e) =>
+        {
+            if (Uri.TryCreate(e.RequestUri, UriKind.Absolute, out var bad)) _badCertificateHosts.Add(bad.Host);
+        };
+        core.ContainsFullScreenElementChanged += (_, _) =>
+        {
+            if (tab == _active) SetFullScreen(core.ContainsFullScreenElement);
+        };
         core.DownloadStarting += (_, e) =>
         {
             _downloads.OnDownloadStarting(core, e);
-            // Onglet ouvert juste pour un téléchargement : on y met la page Nouvel onglet plutôt qu'une page vide.
-            if (core.Source is "" or "about:blank") Dispatcher.InvokeAsync(() => core.Navigate(NewTabUrl));
+            // Onglet ouvert juste pour un téléchargement : il est vide. On revient à la page d'où il vient,
+            // ou à défaut on y met la page Nouvel onglet.
+            if (core.Source is not ("" or "about:blank")) return;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (tab.Opener != null && _tabs.Contains(tab.Opener)) CloseTab(tab);
+                else if (_tabs.Contains(tab)) OpenUrl(tab, NewTabUrl);
+            });
         };
     }
 
     // Lien « ouvrir dans une nouvelle fenêtre » ou popup de connexion : on ouvre un onglet.
-    private async void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
+    private async void OnNewWindowRequested(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e)
     {
+        // Fenêtre ouverte par la page sans aucun clic : c'est presque toujours une pub. Le moteur ne les bloque pas
+        // tout seul. (Bloqueur en pause sur ce site : on laisse passer.)
+        if (!e.IsUserInitiated && !IsAdBlockPaused(from.PageHost))
+        {
+            e.Handled = true;
+            from.BlockedCount++;
+            if (from == _active) UpdateAdBlockUi();
+            return;
+        }
+
         var deferral = e.GetDeferral();
         try
         {
-            var tab = await CreateTabAsync(null, activate: true);
-            e.NewWindow = tab.View.CoreWebView2;
+            if (await CreateTabAsync(null, activate: true, opener: from) is { } tab) e.NewWindow = tab.Core;
             e.Handled = true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Si l'onglet n'a pas pu être créé, le moteur ouvrira sa propre fenêtre.
+            DebugLog.Write("Nouvelle fenêtre : " + ex.Message);
         }
         finally
         {
-            deferral.Complete();
+            try { deferral.Complete(); }
+            catch (Exception) { /* l'onglet de départ a été fermé entre-temps */ }
+        }
+    }
+
+    // Une page ferme son propre onglet (fin d'une connexion « Se connecter avec… »). Attention : juste avant de nous
+    // prévenir, le composant WebView2 demande tout seul la fermeture de TOUTE la fenêtre. OnClosing attend donc
+    // un instant avant d'obéir, et ce drapeau lui dit que seul l'onglet devait partir.
+    private void OnPageClosedItself(BrowserTab tab)
+    {
+        if (_tabs.Count > 1 || !_tabs.Contains(tab)) _pageClosedItself = true;
+        CloseTab(tab);
+    }
+
+    // Le moteur entier s'est arrêté (plus de mémoire, pilote graphique, Gestionnaire des tâches…) :
+    // plus aucun onglet ne marche. On relance un moteur et on rouvre les mêmes pages.
+    private void OnProcessFailed(CoreWebView2ProcessFailedEventArgs e)
+    {
+        DebugLog.Write($"Moteur : {e.ProcessFailedKind}");
+        if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited || _recovering || _closing) return;
+        _recovering = true;
+        Dispatcher.InvokeAsync(RestartEngineAsync); // pas pendant l'événement : ses objets sont encore utilisés
+    }
+
+    private async Task RestartEngineAsync()
+    {
+        try
+        {
+            // Deux plantages coup sur coup : une des pages en est sûrement la cause, on ne les rouvre pas.
+            bool again = DateTime.UtcNow - _lastEngineCrash < TimeSpan.FromSeconds(30);
+            _lastEngineCrash = DateTime.UtcNow;
+            int active = _active != null ? _tabs.IndexOf(_active) : 0;
+            var urls = _tabs.Select(t => t.StartUrl ?? t.Url).Select(u => u.Length > 0 ? u : NewTabUrl).ToList();
+            if (again || urls.Count == 0) urls = [NewTabUrl];
+            active = Math.Clamp(active, 0, urls.Count - 1);
+
+            _env = null;
+            _active = null;
+            foreach (var tab in _tabs.ToList()) RemoveTab(tab, activateNext: false);
+            ReleaseParked(all: true);
+            SetFullScreen(false);
+            _savedPriorities.Clear();
+            _downloads.OnEngineLost();
+
+            _env = await CoreWebView2Environment.CreateAsync(null, ProfileDir);
+            for (int i = 0; i < urls.Count; i++) await CreateTabAsync(urls[i], activate: i == active);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Le moteur des pages s'est arrêté et n'a pas pu redémarrer :\n" + ex.Message,
+                "Bakasable Nav", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (_tabs.Count == 0) Close();
+        }
+        finally
+        {
+            _recovering = false;
         }
     }
 
     private void ActivateTab(BrowserTab tab)
     {
-        if (_active != null && _active != tab)
+        bool changed = _active != tab;
+        if (_active != null && changed)
         {
+            LeaveFullScreen(_active);
             _active.IsActive = false;
             _active.View.Visibility = Visibility.Hidden;
             _active.HiddenSince = DateTime.UtcNow;
@@ -273,7 +409,33 @@ public partial class MainWindow : Window
             tab.View.Visibility = Visibility.Visible;
             WakeUp(tab);
         }
-        UpdateToolbar();
+        if (!changed)
+        {
+            UpdateToolbar();
+            return;
+        }
+
+        // La barre d'adresse montre la nouvelle page, même si on était en train d'y taper autre chose.
+        SetFullScreen(tab.Core?.ContainsFullScreenElement ?? false);
+        CloseSuggestions();
+        bool typing = AddressBox.IsKeyboardFocusWithin;
+        UpdateToolbar(resetAddress: true);
+        if (typing) FocusPage();
+    }
+
+    // On quitte un onglet en plein écran : sa page en sort aussi, sinon on y reviendrait sans aucune barre.
+    private static void LeaveFullScreen(BrowserTab tab)
+    {
+        if (tab.Core is not { } core) return;
+        try
+        {
+            if (core.ContainsFullScreenElement)
+                _ = core.ExecuteScriptAsync("document.fullscreenElement && document.exitFullscreen()");
+        }
+        catch (Exception)
+        {
+            // Onglet en cours de fermeture : rien à faire.
+        }
     }
 
     private void CloseTab(BrowserTab tab)
@@ -288,14 +450,59 @@ public partial class MainWindow : Window
             return;
         }
 
-        _tabs.RemoveAt(index);
-        PageHost.Children.Remove(tab.View);
-        tab.View.Dispose();
+        RemoveTab(tab);
+    }
 
-        if (_active == tab)
+    // Retire l'onglet de la barre et arrête sa page.
+    private void RemoveTab(BrowserTab tab, bool activateNext = true)
+    {
+        int index = _tabs.IndexOf(tab);
+        if (index < 0) return;
+        _tabs.RemoveAt(index);
+        if (!_closing && !_recovering && tab.Core is { } core && _downloads.NeedsPage(core)) Park(tab);
+        else StopPage(tab);
+
+        if (_active != tab) return;
+        _active = null;
+        if (!activateNext || _tabs.Count == 0) return;
+        ActivateTab(tab.Opener != null && _tabs.Contains(tab.Opener)
+            ? tab.Opener
+            : _tabs[Math.Min(index, _tabs.Count - 1)]);
+    }
+
+    private void StopPage(BrowserTab tab)
+    {
+        PageHost.Children.Remove(tab.View);
+        try { tab.View.Dispose(); }
+        catch (Exception ex) { DebugLog.Write("Fermeture d'onglet : " + ex.Message); }
+    }
+
+    // L'onglet disparaît de la barre, mais sa page reste, vide, muette et cachée, tant qu'elle télécharge.
+    private void Park(BrowserTab tab)
+    {
+        LeaveFullScreen(tab);
+        tab.View.Visibility = Visibility.Hidden;
+        _parked.Add(tab);
+        try { if (tab.Core is { } core) core.IsMuted = true; }
+        catch (Exception ex) { DebugLog.Write("Onglet gardé : " + ex.Message); }
+        ReleaseParked();
+    }
+
+    // À chaque nouvelle des téléchargements : les pages gardées qui ont fini sont arrêtées pour de bon.
+    private void ReleaseParked(bool all = false)
+    {
+        foreach (var tab in _parked.ToList())
         {
-            _active = null;
-            ActivateTab(_tabs[Math.Min(index, _tabs.Count - 1)]);
+            if (all || tab.Core is not { } core || !_downloads.NeedsPage(core))
+            {
+                _parked.Remove(tab);
+                StopPage(tab);
+            }
+            else if (!tab.IsEmptied && !_downloads.IsStarting(core))
+            {
+                tab.IsEmptied = true; // une page vide ne consomme presque rien, et n'arrête pas le téléchargement
+                OpenUrl(tab, "about:blank");
+            }
         }
     }
 
@@ -309,8 +516,33 @@ public partial class MainWindow : Window
     private async Task NewTabFromUserAsync()
     {
         if (_env == null) return;
-        await CreateTabAsync(NewTabUrl, activate: true);
-        FocusAddressBar();
+        try
+        {
+            var creation = CreateTabAsync(NewTabUrl, activate: true);
+            FocusAddressBar(); // tout de suite : on peut taper sans attendre le moteur
+            await creation;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Write("Nouvel onglet impossible : " + ex.Message);
+        }
+    }
+
+    /// <summary>Le navigateur a été relancé alors qu'il est déjà ouvert : il revient devant, avec les liens demandés.</summary>
+    public async Task OpenFromOtherLaunchAsync(string[] args)
+    {
+        if (_closing) return;
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+
+        for (int i = 0; _env == null && i < 100; i++) await Task.Delay(100); // le moteur démarre encore
+        if (_env == null) return;
+        bool first = true;
+        foreach (var url in args.Select(a => AddressHelper.ToUrl(a, _settings.SearchUrl)).OfType<string>())
+        {
+            await CreateTabAsync(url, activate: first);
+            first = false;
+        }
     }
 
     // =====================================================================
@@ -344,7 +576,7 @@ public partial class MainWindow : Window
 
             var https = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri;
             tab.PendingUpgradeFrom = uri.AbsoluteUri;
-            Dispatcher.InvokeAsync(() => core.Navigate(https));
+            Dispatcher.InvokeAsync(() => OpenUrl(tab, https));
             return;
         }
 
@@ -362,7 +594,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnNavigationCompleted(BrowserTab tab, CoreWebView2NavigationCompletedEventArgs e)
+    private void OnNavigationCompleted(BrowserTab tab, CoreWebView2 core, CoreWebView2NavigationCompletedEventArgs e)
     {
         DebugLog.Write($"DONE  id={e.NavigationId} ok={e.IsSuccess} status={e.WebErrorStatus} upgradeId={tab.UpgradeNavigationId} from={tab.UpgradeFromUrl}");
         if (tab.UpgradeNavigationId == e.NavigationId)
@@ -372,6 +604,8 @@ public partial class MainWindow : Window
             tab.UpgradeNavigationId = null;
             tab.UpgradeFromUrl = null;
         }
+        // Le lien était un téléchargement : la page n'a pas changé, le bloqueur de pubs doit garder son site.
+        if (Uri.TryCreate(core.Source, UriKind.Absolute, out var shown)) tab.PageHost = shown.Host;
         RefreshIfActive(tab);
     }
 
@@ -383,8 +617,8 @@ public partial class MainWindow : Window
     }
 
     private static bool IsHttpsFailure(CoreWebView2WebErrorStatus status) => status is
+        // (Pas ConnectionAborted : c'est ce que répond un lien qui devient un téléchargement.)
         CoreWebView2WebErrorStatus.CannotConnect or
-        CoreWebView2WebErrorStatus.ConnectionAborted or
         CoreWebView2WebErrorStatus.ConnectionReset or
         CoreWebView2WebErrorStatus.Disconnected or
         CoreWebView2WebErrorStatus.ServerUnreachable or
@@ -407,7 +641,7 @@ public partial class MainWindow : Window
             (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp) &&
             u.Host != NewTabHost)
         {
-            _visitedOrigins.Add(u.GetLeftPart(UriPartial.Authority));
+            _visited.Add(u.GetLeftPart(UriPartial.Authority));
         }
     }
 
@@ -418,6 +652,14 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task CleanupAsync(CoreWebView2 core, bool deep)
     {
+        // Aucun site gardé : on vide tout d'un coup, c'est le plus sûr.
+        if (deep && _settings.KeptSites.Count == 0)
+        {
+            await core.Profile.ClearBrowsingDataAsync();
+            _visited.Clear();
+            return;
+        }
+
         var cookieManager = core.CookieManager;
         var cookies = await cookieManager.GetCookiesAsync(string.Empty);
         foreach (var cookie in cookies)
@@ -428,63 +670,94 @@ public partial class MainWindow : Window
 
         if (!deep) return;
 
-        foreach (var origin in _visitedOrigins)
+        async Task ClearSiteAsync(string origin)
         {
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var u) || SiteHelper.IsKept(u.Host, _settings.KeptSites))
-                continue;
             var args = JsonSerializer.Serialize(new { origin, storageTypes = "all" });
             try { await core.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin", args); }
-            catch (Exception) { /* on continue avec les autres sites */ }
+            catch (Exception ex) { DebugLog.Write($"Nettoyage de {origin} : {ex.Message}"); }
         }
 
-        await core.Profile.ClearBrowsingDataAsync(
+        // Tous en même temps : avec beaucoup de sites visités, l'un après l'autre serait trop long.
+        var work = _visited.ToList()
+            .Where(o => Uri.TryCreate(o, UriKind.Absolute, out var u) && !SiteHelper.IsKept(u.Host, _settings.KeptSites))
+            .Select(ClearSiteAsync)
+            .ToList();
+        work.Add(core.Profile.ClearBrowsingDataAsync(
             CoreWebView2BrowsingDataKinds.DiskCache |
             CoreWebView2BrowsingDataKinds.BrowsingHistory |
             CoreWebView2BrowsingDataKinds.DownloadHistory |
             CoreWebView2BrowsingDataKinds.GeneralAutofill |
-            CoreWebView2BrowsingDataKinds.PasswordAutosave);
+            CoreWebView2BrowsingDataKinds.PasswordAutosave));
+        await Task.WhenAll(work);
+        _visited.Clear();
     }
 
-    protected override async void OnClosing(CancelEventArgs e)
+    /// <summary>
+    /// Ménage de la fermeture. Les pages sont arrêtées d'abord : encore ouvertes, elles réécriraient
+    /// des cookies et des données juste après leur effacement. Un moteur vide fait ensuite le travail.
+    /// </summary>
+    private async Task CleanupAtCloseAsync()
     {
-        if (_closingDone)
+        if (_env == null) return;
+        var cleaner = new WebView2 { Visibility = Visibility.Hidden };
+        PageHost.Children.Add(cleaner);
+        await cleaner.EnsureCoreWebView2Async(_env);
+        foreach (var tab in _tabs.ToList()) RemoveTab(tab, activateNext: false);
+        ReleaseParked(all: true);
+        await Task.Delay(300); // le temps que les pages finissent de s'arrêter
+        await CleanupAsync(cleaner.CoreWebView2, deep: true);
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closingDone) return;
+
+        // La fermeture se fait juste après, une fois cet événement fini : le temps de savoir si c'était seulement
+        // une page qui fermait son onglet (voir OnPageClosedItself), puis de faire le ménage.
+        e.Cancel = true;
+        if (_closePending) return;
+        _closePending = true;
+        _pageClosedItself = false;
+        Dispatcher.InvokeAsync(CloseBrowserAsync);
+    }
+
+    private async Task CloseBrowserAsync()
+    {
+        if (_pageClosedItself)
         {
-            base.OnClosing(e);
+            _closePending = false;
             return;
         }
 
-        if (_downloads.HasActive && !ConfirmDialog.Ask(this,
-                "Des téléchargements sont en cours",
+        if (_downloads.HasUnfinished && !ConfirmDialog.Ask(this,
+                "Des téléchargements ne sont pas finis",
                 "Si tu fermes Bakasable Nav maintenant, ils seront annulés.",
                 confirmText: "Fermer"))
         {
-            e.Cancel = true;
+            _closePending = false;
             Updater.CancelRestart(); // on reste ouvert : pas de mise à jour maintenant
             return;
         }
 
-        // On retient la fermeture le temps du nettoyage (5 s maximum), fenêtre déjà cachée.
-        e.Cancel = true;
-        _closingDone = true;
-        _sleepTimer.Stop();
-        _downloads.CancelAll();
-        _ = Dispatcher.InvokeAsync(Hide);
-
-        var core = (_active ?? _tabs.FirstOrDefault())?.View.CoreWebView2;
-        if (core != null)
+        _closing = true;
+        try
         {
-            try
-            {
-                if (core.IsSuspended) core.Resume();
-                await Task.WhenAny(CleanupAsync(core, deep: true), Task.Delay(TimeSpan.FromSeconds(5)));
-            }
-            catch (Exception)
-            {
-                // Le nettoyage ne doit jamais empêcher de fermer.
-            }
+            SingleInstance.StopListening();
+            _sleepTimer.Stop();
+            _downloads.CancelAll();
+            Hide(); // la fenêtre disparaît tout de suite, le ménage continue (6 s maximum)
+            var cleanup = CleanupAtCloseAsync();
+            if (await Task.WhenAny(cleanup, Task.Delay(TimeSpan.FromSeconds(6))) == cleanup) await cleanup;
+        }
+        catch (Exception ex)
+        {
+            // Le nettoyage ne doit jamais empêcher de fermer. Il sera repris au prochain lancement.
+            DebugLog.Write("Nettoyage incomplet : " + ex.Message);
         }
 
         _settings.Save();
+        _closingDone = true;
         Close();
     }
 
@@ -501,11 +774,11 @@ public partial class MainWindow : Window
             var delay = _settings.GameMode ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(5);
             foreach (var tab in _tabs.ToList())
             {
-                var core = tab.View.CoreWebView2;
+                var core = tab.Core;
                 bool hidden = tab != _active || _minimized;
                 if (core == null || tab.IsAsleep || !hidden) continue;
                 if (DateTime.UtcNow - tab.HiddenSince < delay) continue;
-                if (core.IsDocumentPlayingAudio)
+                if (tab.IsPlayingAudio)
                 {
                     // On ne coupe jamais ta musique. En mode jeu, l'onglet est seulement mis au régime :
                     // le moteur vide ses caches et range sa mémoire plus souvent, mais le son continue.
@@ -528,7 +801,10 @@ public partial class MainWindow : Window
                 try
                 {
                     core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
-                    if (await core.TrySuspendAsync()) tab.IsAsleep = true;
+                    if (!await core.TrySuspendAsync()) continue;
+                    // On a pu cliquer sur l'onglet pendant qu'il s'endormait : on le réveille aussitôt.
+                    if (tab == _active && !_minimized) WakeUp(tab);
+                    else tab.IsAsleep = true;
                 }
                 catch (Exception)
                 {
@@ -544,8 +820,7 @@ public partial class MainWindow : Window
 
     private static void WakeUp(BrowserTab tab)
     {
-        var core = tab.View.CoreWebView2;
-        if (core == null) return;
+        if (tab.Core is not { } core) return;
         try
         {
             if (core.IsSuspended) core.Resume();
@@ -562,7 +837,10 @@ public partial class MainWindow : Window
     private void LowerBrowserPriority()
     {
         if (_env == null) return;
-        foreach (var info in _env.GetProcessInfos())
+        IReadOnlyList<CoreWebView2ProcessInfo> processes;
+        try { processes = _env.GetProcessInfos(); }
+        catch (Exception) { return; } // moteur arrêté : rien à ralentir
+        foreach (var info in processes)
         {
             try
             {
@@ -685,9 +963,9 @@ public partial class MainWindow : Window
         if (tab == _active) UpdateToolbar();
     }
 
-    private void UpdateToolbar()
+    private void UpdateToolbar(bool resetAddress = false)
     {
-        var core = _active?.View.CoreWebView2;
+        var core = _active?.Core;
         var source = core?.Source ?? string.Empty;
         bool newTab = IsNewTabUrl(source);
 
@@ -696,7 +974,7 @@ public partial class MainWindow : Window
         ReloadButton.IsEnabled = core != null;
 
         bool empty = newTab || source.Length == 0 || source == "about:blank";
-        if (!AddressBox.IsKeyboardFocusWithin)
+        if (resetAddress || !AddressBox.IsKeyboardFocusWithin)
             AddressBox.Text = empty ? string.Empty : source;
 
         // Au repos, la barre d'adresse montre juste le nom du site, centré (comme Safari).
@@ -712,12 +990,19 @@ public partial class MainWindow : Window
         else
         {
             // HTTPS demandé mais refusé par le site : pas de cadenas, puisque rien n'est sécurisé.
-            bool secure = source.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && _active?.HttpsFailedUrl == null;
+            // Pareil si tu es passé outre l'avertissement d'un certificat périmé ou faux.
+            bool badCertificate = host != null && _badCertificateHosts.Contains(host);
+            bool secure = source.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+                          _active?.HttpsFailedUrl == null && !badCertificate;
             LockGlyph.Text = secure ? "\uE72E" : "\uE7BA"; // cadenas ou attention
             Paint(LockGlyph, secure ? "SecondaryLabelBrush" : "WarningBrush");
             Paint(AddressDisplayText, "LabelBrush");
             AddressDisplayText.Text = host != null ? DisplayHost(host) : source;
-            AddressFrame.ToolTip = secure ? "Connexion sécurisée (HTTPS)" : "Connexion non sécurisée : les données ne sont pas chiffrées";
+            AddressFrame.ToolTip = secure
+                ? "Connexion sécurisée (HTTPS)"
+                : badCertificate
+                    ? "Connexion non sécurisée : le certificat de ce site n'est pas valable"
+                    : "Connexion non sécurisée : les données ne sont pas chiffrées";
         }
 
         bool kept = host != null && SiteHelper.IsKept(host, _settings.KeptSites);
@@ -797,11 +1082,17 @@ public partial class MainWindow : Window
         DownloadsEmpty.Visibility = _downloads.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Ferme les bulles ⬇, 🛡 et ⚙. Répond vrai s'il y en avait une d'ouverte.</summary>
+    private bool CloseBubbles()
+    {
+        if (!DownloadsPopup.IsOpen && !AdBlockPopup.IsOpen && !SettingsPopup.IsOpen) return false;
+        DownloadsPopup.IsOpen = AdBlockPopup.IsOpen = SettingsPopup.IsOpen = false;
+        return true;
+    }
+
     private void Downloads_Click(object sender, RoutedEventArgs e)
     {
-        // Le clic qui vient de fermer le panneau ne doit pas le rouvrir aussitôt.
-        if (DateTime.UtcNow - _downloadsPopupClosedAt < TimeSpan.FromMilliseconds(300)) return;
-        DownloadsPopup.IsOpen = true;
+        if (_downloadsBubble.ShouldOpen()) DownloadsPopup.IsOpen = true;
     }
 
     private static DownloadItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as DownloadItem;
@@ -831,7 +1122,7 @@ public partial class MainWindow : Window
 
     private void OpenDownloadsFolder_Click(object sender, RoutedEventArgs e)
     {
-        var folder = _active?.View.CoreWebView2?.Profile.DefaultDownloadFolderPath;
+        var folder = _active?.Core?.Profile.DefaultDownloadFolderPath;
         if (string.IsNullOrEmpty(folder)) return;
         try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); }
         catch (Exception) { /* dossier introuvable : rien à faire */ }
@@ -862,15 +1153,15 @@ public partial class MainWindow : Window
 
     private async void NewTab_Click(object sender, RoutedEventArgs e) => await NewTabFromUserAsync();
 
-    private void Back_Click(object sender, RoutedEventArgs e) => _active?.View.CoreWebView2?.GoBack();
+    private void Back_Click(object sender, RoutedEventArgs e) => _active?.Core?.GoBack();
 
-    private void Forward_Click(object sender, RoutedEventArgs e) => _active?.View.CoreWebView2?.GoForward();
+    private void Forward_Click(object sender, RoutedEventArgs e) => _active?.Core?.GoForward();
 
-    private void Reload_Click(object sender, RoutedEventArgs e) => _active?.View.CoreWebView2?.Reload();
+    private void Reload_Click(object sender, RoutedEventArgs e) => _active?.Core?.Reload();
 
     private void Keep_Click(object sender, RoutedEventArgs e)
     {
-        var host = HostOf(_active?.View.CoreWebView2?.Source ?? string.Empty);
+        var host = HostOf(_active?.Core?.Source ?? string.Empty);
         if (host == null) return;
         var site = SiteHelper.SiteOf(host);
         if (!_settings.KeptSites.Remove(site)) _settings.KeptSites.Add(site);
@@ -890,7 +1181,7 @@ public partial class MainWindow : Window
         if (_active?.HttpsFailedUrl is not { } url || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
         _httpAllowedHosts.Add(uri.Host); // autorisé jusqu'à la fermeture du navigateur seulement
         _active.HttpsFailedUrl = null;
-        _active.View.CoreWebView2?.Navigate(url);
+        OpenUrl(_active, url);
         UpdateToolbar();
     }
 
@@ -955,15 +1246,17 @@ public partial class MainWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
-        bool ctrl = mods.HasFlag(ModifierKeys.Control);
+        // (Pas avec Alt : Ctrl+Alt, c'est AltGr, qui sert à écrire € ou @.)
+        bool ctrl = mods.HasFlag(ModifierKeys.Control) && !mods.HasFlag(ModifierKeys.Alt);
 
         if (ctrl && key == Key.T) { _ = NewTabFromUserAsync(); e.Handled = true; }
         else if (ctrl && key == Key.W) { if (_active != null) CloseTab(_active); e.Handled = true; }
         else if ((ctrl && key == Key.L) || key == Key.F6) { FocusAddressBar(); e.Handled = true; }
         else if (ctrl && key == Key.Tab) { CycleTab(mods.HasFlag(ModifierKeys.Shift) ? -1 : 1); e.Handled = true; }
-        else if (key == Key.F5 || (ctrl && key == Key.R)) { _active?.View.CoreWebView2?.Reload(); e.Handled = true; }
-        else if (mods == ModifierKeys.Alt && key == Key.Left) { _active?.View.CoreWebView2?.GoBack(); e.Handled = true; }
-        else if (mods == ModifierKeys.Alt && key == Key.Right) { _active?.View.CoreWebView2?.GoForward(); e.Handled = true; }
+        else if (key == Key.F5 || (ctrl && key == Key.R)) { _active?.Core?.Reload(); e.Handled = true; }
+        else if (mods == ModifierKeys.Alt && key == Key.Left) { _active?.Core?.GoBack(); e.Handled = true; }
+        else if (mods == ModifierKeys.Alt && key == Key.Right) { _active?.Core?.GoForward(); e.Handled = true; }
+        else if (key == Key.Escape && CloseBubbles()) e.Handled = true;
 
         base.OnPreviewKeyDown(e);
     }

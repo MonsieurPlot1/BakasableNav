@@ -88,7 +88,7 @@
         <circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path>
       </svg>
       <input name="q" placeholder="Rechercher, calculer, ou « yt minecraft »" aria-label="Rechercher" autocomplete="off" spellcheck="false"
-             aria-controls="answers" autofocus>
+             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="answers" autofocus>
       <div id="answers" role="listbox" aria-label="Suggestions" hidden></div>
     </form>
 
@@ -110,11 +110,20 @@
     const select = i => {
       selected = i;
       [...list.children].forEach((row, n) => row.setAttribute('aria-selected', n === i));
+      announce();
+    };
+    // Pour les lecteurs d'écran : liste ouverte ou non, et ligne choisie.
+    const announce = () => {
+      const open = !list.hidden && list.children.length > 0;
+      input.setAttribute('aria-expanded', open);
+      if (open) input.setAttribute('aria-activedescendant', 'answer' + selected);
+      else input.removeAttribute('aria-activedescendant');
     };
     const show = items => {
       list.replaceChildren(...items.map((item, i) => {
         const row = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('span');
         row.setAttribute('role', 'option');
+        row.id = 'answer' + i;
         title.textContent = item.title;
         detail.textContent = item.detail;
         row.append(title, detail);
@@ -127,8 +136,8 @@
     const go = i => { if (input.value.trim()) app.postMessage('bakasable:go:' + i + ':' + input.value); };
 
     input.addEventListener('input', () => { select(0); app.postMessage('bakasable:ask:' + input.value); });
-    input.addEventListener('blur', () => { list.hidden = true; });
-    input.addEventListener('focus', () => { list.hidden = list.children.length === 0; });
+    input.addEventListener('blur', () => { list.hidden = true; announce(); });
+    input.addEventListener('focus', () => { list.hidden = list.children.length === 0; announce(); });
     input.addEventListener('keydown', e => {
       const count = list.children.length;
       if (list.hidden || !count) return;

@@ -42,15 +42,16 @@ public partial class MainWindow
         {
             // Les onglets ouverts (pages web seulement) seront rouverts par la nouvelle version.
             var urls = _tabs
-                .Select(t => t.View.CoreWebView2?.Source)
-                .Where(u => HostOf(u ?? string.Empty) != null)
-                .OfType<string>();
+                .Select(t => t.Url)
+                .Where(u => HostOf(u) != null)
+                .ToList();
             Updater.RequestRestart(urls);
             Close();
         }
         else if (_env != null)
         {
-            await CreateTabAsync(_updater.ReleasesPageUrl, activate: true);
+            try { await CreateTabAsync(_updater.ReleasesPageUrl, activate: true); }
+            catch (Exception ex) { DebugLog.Write("Page des versions : " + ex.Message); }
         }
     }
 }

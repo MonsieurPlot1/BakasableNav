@@ -64,6 +64,8 @@
 
     <!-- Bouton d'icône de la barre d'outils : rond, 32 px -->
     <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource RoundButton}">
+        <!-- Lecteurs d'écran : le nom du bouton est son info-bulle (sinon ils liraient un signe illisible). -->
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Width" Value="32" />
@@ -126,6 +128,7 @@
 
     <!-- Boutons de la fenêtre (réduire, agrandir) : rectangles, à la manière de Windows -->
     <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />

@@ -172,7 +172,8 @@ public sealed class FilterListStore
         try
         {
             var bytes = await http.GetByteArrayAsync(l.Url).ConfigureAwait(false);
-            if (bytes.Length < 1000) return false; // réponse bizarre : on garde l'ancienne copie
+            // Réponse bizarre (page de connexion d'un wifi d'hôtel…) : on garde l'ancienne copie.
+            if (bytes.Length < 1000 || !System.Text.Encoding.UTF8.GetString(bytes, 0, 200).Contains("[Adblock")) return false;
             await File.WriteAllBytesAsync(temp, bytes).ConfigureAwait(false);
             File.Move(temp, PathOf(l), overwrite: true);
             return true;

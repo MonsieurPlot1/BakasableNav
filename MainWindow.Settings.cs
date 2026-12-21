@@ -11,18 +11,15 @@ namespace BakasableNav;
 /// </summary>
 public partial class MainWindow
 {
-    private DateTime _settingsPopupClosedAt;
+    private BubbleToggle _settingsBubble = null!;
 
     private void InitAccent()
     {
         Accent.Changed += OnAccentChanged;
         Closed += (_, _) => Accent.Changed -= OnAccentChanged;
         SettingsColorPicker.ColorPicked += OnColorPicked;
-        SettingsPopup.Closed += (_, _) =>
-        {
-            _settingsPopupClosedAt = DateTime.UtcNow;
-            _settings.Save();
-        };
+        _settingsBubble = new BubbleToggle(SettingsPopup, SettingsButton);
+        SettingsPopup.Closed += (_, _) => _settings.Save();
         SettingsVersionText.Text = $"Bakasable Nav {Updater.Current}";
         Icon = Accent.RenderIcon();
     }
@@ -45,15 +42,14 @@ public partial class MainWindow
                      JsonSerializer.Serialize(AccentCss()) + "; })()";
         foreach (var tab in _tabs)
         {
-            if (tab.View.CoreWebView2 is { IsSuspended: false } core && core.Source == NewTabUrl)
+            if (tab.Core is { IsSuspended: false } core && core.Source == NewTabUrl)
                 _ = core.ExecuteScriptAsync(script);
         }
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        // Le clic qui vient de fermer la bulle ne doit pas la rouvrir aussitôt.
-        if (DateTime.UtcNow - _settingsPopupClosedAt < TimeSpan.FromMilliseconds(300)) return;
+        if (!_settingsBubble.ShouldOpen()) return;
         SettingsColorPicker.Show(Accent.Current, Accent.FromHex(_settings.CustomAccentColor));
         ResetShortcutForm();
         // Petit écran : la bulle défile au lieu de dépasser.
@@ -73,6 +69,6 @@ public partial class MainWindow
         // Fenêtre fermée sans toucher aux pastilles : on garde la couleur proposée.
         _settings.AccentColor ??= Accent.ToHex(Accent.Current);
         _settings.Save();
-        if (_active?.View.CoreWebView2?.Source == NewTabUrl) FocusAddressBar();
+        if (_active?.Core?.Source == NewTabUrl) FocusAddressBar();
     }
 }

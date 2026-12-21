@@ -12,7 +12,10 @@ namespace BakasableNav;
 public sealed record RequestInfo(Uri Url, string UserAgent, string? Referer, string Cookie, RangeConditionHeaderValue? IfRange);
 
 /// <summary>Erreur sans espoir de réessai (disque plein, fichier changé sur le serveur…).</summary>
-public sealed class FatalDownloadException(string message, Exception? inner = null) : Exception(message, inner);
+public class FatalDownloadException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>Le site refuse le lien (expiré, fichier remplacé) : il faut lui en redemander un.</summary>
+public sealed class LinkRefusedException(string message) : FatalDownloadException(message);
 
 /// <summary>
 /// Le moteur des téléchargements rapides : le fichier est découpé en morceaux,
@@ -37,8 +40,8 @@ public sealed class SegmentedDownload
     private enum Outcome { Done, ServerBusy }
 
     private readonly HttpClient _http;
-    private readonly RequestInfo _info;
-    private readonly long _total;
+    private RequestInfo _info;
+    private long _total;
     private readonly string _tempPath;
     private readonly int _maxConnections;
     private readonly object _lock = new();
@@ -59,6 +62,19 @@ public sealed class SegmentedDownload
     public long Received => Interlocked.Read(ref _received);
     public int ActiveConnections => Volatile.Read(ref _workers);
 
+    public string? Referer => _info.Referer;
+
+    /// <summary>Nouveau lien pour le même fichier. S'il a changé sur le serveur, on repart de zéro.</summary>
+    public void Renew(RequestInfo info, long total)
+    {
+        bool same = total == _total && Equals(info.IfRange, _info.IfRange);
+        _info = info;
+        _total = total;
+        if (same) return;
+        lock (_lock) _segments.Clear();
+        Interlocked.Exchange(ref _received, 0);
+    }
+
     /// <summary>Lance (ou reprend après une pause) le téléchargement jusqu'au bout.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -68,22 +84,27 @@ public sealed class SegmentedDownload
         using var handle = File.OpenHandle(_tempPath, FileMode.Open, FileAccess.Write, FileShare.Read, FileOptions.Asynchronous);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-        var workers = new List<Task>();
-        for (int i = 0; i < _maxConnections; i++)
+        // Un seul tour suffit presque toujours. S'il reste un morceau (des connexions refusées par le serveur
+        // juste au moment où les autres finissaient), on refait un tour avec une seule connexion.
+        for (int connections = _maxConnections; ; connections = 1)
         {
-            var segment = TakeWork();
-            if (segment == null) break;
-            workers.Add(WorkerAsync(segment, handle, linked));
-        }
+            var workers = new List<Task>();
+            for (int i = 0; i < connections; i++)
+            {
+                var segment = TakeWork();
+                if (segment == null) break;
+                lock (_lock) _workers++; // compté avant de démarrer : chacune sait qu'elle n'est pas seule
+                workers.Add(WorkerAsync(segment, handle, linked));
+            }
 
-        await Task.WhenAll(workers).ConfigureAwait(false);
+            await Task.WhenAll(workers).ConfigureAwait(false);
 
-        ct.ThrowIfCancellationRequested();
-        if (_failure != null) ExceptionDispatchInfo.Capture(_failure).Throw();
-        lock (_lock)
-        {
-            if (_segments.Any(s => s.Remaining > 0))
-                throw new IOException("Le téléchargement s'est arrêté avant la fin.");
+            ct.ThrowIfCancellationRequested();
+            if (_failure != null) ExceptionDispatchInfo.Capture(_failure).Throw();
+            lock (_lock)
+            {
+                if (_segments.All(s => s.Remaining <= 0)) return;
+            }
         }
     }
 
@@ -94,7 +115,7 @@ public sealed class SegmentedDownload
 
         var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(_tempPath))!);
         if (drive.IsReady && drive.AvailableFreeSpace < _total)
-            throw new FatalDownloadException($"Pas assez de place sur le disque (il faut {FileHelper.FormatBytes(_total)}).");
+            throw new FatalDownloadException($"pas assez de place sur le disque (il faut {FileHelper.FormatBytes(_total)}).");
 
         lock (_lock)
         {
@@ -143,7 +164,6 @@ public sealed class SegmentedDownload
 
     private async Task WorkerAsync(Segment first, SafeFileHandle handle, CancellationTokenSource linked)
     {
-        lock (_lock) _workers++;
         bool counted = true;
         Segment? segment = first;
         try
@@ -214,10 +234,16 @@ public sealed class SegmentedDownload
                     }
                     if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
                         throw new HttpRequestException($"Erreur du serveur ({(int)response.StatusCode}).");
-                    if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange?.From != from)
-                        throw new FatalDownloadException(response.StatusCode == HttpStatusCode.OK
-                            ? "Le fichier a changé sur le serveur pendant le téléchargement."
-                            : $"Le serveur refuse le téléchargement ({(int)response.StatusCode}).");
+                    var range = response.Content.Headers.ContentRange;
+                    if (response.StatusCode != HttpStatusCode.PartialContent || range?.From != from || (range.Length ?? _total) != _total)
+                    {
+                        // Beaucoup de sites n'acceptent qu'une ou deux connexions et refusent les autres :
+                        // tant qu'une autre avance, celle-ci s'arrête sans tout casser.
+                        if (ActiveConnections > 1) return Outcome.ServerBusy;
+                        throw new LinkRefusedException(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.PartialContent
+                            ? "le fichier a changé sur le serveur. Clique sur Réessayer."
+                            : $"le site refuse le téléchargement ({(int)response.StatusCode}). Clique sur Réessayer, ou relance-le depuis le site.");
+                    }
 
                     await using var stream = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
                     while (true)
@@ -241,7 +267,7 @@ public sealed class SegmentedDownload
                         }
                         catch (IOException ex)
                         {
-                            throw new FatalDownloadException("Impossible d'écrire sur le disque : " + ex.Message, ex);
+                            throw new FatalDownloadException("impossible d'écrire sur le disque : " + ex.Message, ex);
                         }
 
                         lock (_lock) segment.Position += keep;

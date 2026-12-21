@@ -22,7 +22,7 @@ public partial class MainWindow
         if ((sender as FrameworkElement)?.DataContext is not BrowserTab tab) return;
         try
         {
-            var core = tab.View.CoreWebView2;
+            var core = tab.Core;
             if (core != null) core.IsMuted = !core.IsMuted;
         }
         catch { /* page en cours de fermeture : on ignore */ }

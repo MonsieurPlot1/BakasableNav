@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace BakasableNav;
@@ -13,6 +14,10 @@ public sealed partial class SearchShortcut
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
 
+    /// <summary>Page à ouvrir pour le mot tout seul, quand ce n'est pas l'accueil du site.</summary>
+    [JsonIgnore]
+    public string? Home { get; init; }
+
     /// <summary>
     /// Fournis avec le navigateur. Des mots courts qu'on ne tape pas au début d'une vraie recherche
     /// (« steam » ou « map » gêneraient, « stm » et « gmap » non).
@@ -24,7 +29,7 @@ public sealed partial class SearchShortcut
         new() { Key = "wiki", Name = "Wikipédia",   Url = "https://fr.wikipedia.org/w/index.php?search={0}" },
         new() { Key = "g",    Name = "Google",      Url = "https://www.google.com/search?q={0}" },
         new() { Key = "img",  Name = "Images",      Url = "https://duckduckgo.com/?q={0}&iax=images&ia=images" },
-        new() { Key = "gmap", Name = "Google Maps", Url = "https://www.google.com/maps/search/{0}" },
+        new() { Key = "gmap", Name = "Google Maps", Url = "https://www.google.com/maps/search/{0}", Home = "https://www.google.com/maps" },
         new() { Key = "trad", Name = "Traduction",  Url = "https://translate.google.com/?sl=auto&tl=fr&op=translate&text={0}" },
         new() { Key = "stm",  Name = "Steam",       Url = "https://store.steampowered.com/search/?term={0}" },
         new() { Key = "rbx",  Name = "Roblox",      Url = "https://www.roblox.com/discover/?Keyword={0}" },
@@ -34,9 +39,9 @@ public sealed partial class SearchShortcut
     ];
 
     /// <summary>Accueil du site, pour le raccourci tapé tout seul.</summary>
-    public string HomeUrl() => Uri.TryCreate(Url.Replace("{0}", ""), UriKind.Absolute, out var uri)
+    public string HomeUrl() => Home ?? (Uri.TryCreate(Url.Replace("{0}", ""), UriKind.Absolute, out var uri)
         ? uri.GetLeftPart(UriPartial.Authority) + "/"
-        : Url;
+        : Url);
 
     public string SearchUrlFor(string query, string engineUrl)
     {

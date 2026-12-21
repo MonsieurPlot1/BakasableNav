@@ -73,7 +73,7 @@
                                        Margin="15,1,8,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource SecondaryLabelBrush}" />
                             <TextBox x:Name="AddressBox" Grid.Column="1" Style="{StaticResource AddressBoxStyle}"
-                                     Opacity="0"
+                                     Opacity="0" AutomationProperties.Name="Adresse ou recherche"
                                      PreviewKeyDown="AddressBox_PreviewKeyDown"
                                      KeyDown="AddressBox_KeyDown"
                                      GotKeyboardFocus="AddressBox_GotKeyboardFocus"
@@ -136,8 +136,7 @@
                         <Button x:Name="GameModeButton" Style="{StaticResource ToolbarButton}"
                                 Content="&#xE7FC;" Click="GameMode_Click" />
                         <Button x:Name="SettingsButton" Style="{StaticResource ToolbarButton}"
-                                Content="&#xE713;" Click="Settings_Click" ToolTip="Réglages"
-                                AutomationProperties.Name="Réglages" />
+                                Content="&#xE713;" Click="Settings_Click" ToolTip="Réglages" />
                     </StackPanel>
                 </Border>
 
@@ -165,9 +164,14 @@
                                   WindowChrome.IsHitTestVisibleInChrome="True">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <local:ShrinkTabPanel MinTabWidth="120" MaxTabWidth="100000" />
+                                <local:ShrinkTabPanel MinTabWidth="100" MaxTabWidth="100000" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="local:ShrinkTabPanel.IsSelected" Value="{Binding IsActive}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border x:Name="TabBorder" Height="30" Margin="2,0" CornerRadius="15"
@@ -480,71 +484,69 @@
                             <ScrollViewer.Resources>
                                 <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
                             </ScrollViewer.Resources>
-                        <StackPanel Margin="16,12,16,14">
-                            <TextBlock Text="Réglages" FontSize="13" FontWeight="Bold" />
+                            <StackPanel Margin="16,12,16,14">
+                                <TextBlock Text="Réglages" FontSize="13" FontWeight="Bold" />
 
-                            <TextBlock Text="Couleur du navigateur" Margin="0,12,0,8" FontSize="12"
-                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
-                            <local:ColorPicker x:Name="SettingsColorPicker" Columns="5" />
+                                <TextBlock Text="Couleur du navigateur" Margin="0,12,0,8" FontSize="12"
+                                           Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                <local:ColorPicker x:Name="SettingsColorPicker" Columns="5" />
 
-                            <Border Height="1" Margin="0,14,0,0" Background="{DynamicResource SeparatorBrush}" />
+                                <Border Height="1" Margin="0,14,0,0" Background="{DynamicResource SeparatorBrush}" />
 
-                            <TextBlock Text="Raccourcis de recherche" Margin="0,12,0,4" FontSize="12"
-                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
-                            <TextBlock TextWrapping="Wrap" FontSize="12"
-                                       Text="Tape le mot puis ta recherche dans la barre : « yt minecraft » cherche sur YouTube." />
-                            <ItemsControl x:Name="BuiltInShortcutList" Margin="0,8,0,0" Focusable="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="2" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="0,2">
-                                            <TextBlock Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40" />
-                                            <TextBlock Text="{Binding Name}" FontSize="12"
-                                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                <TextBlock Text="Raccourcis de recherche" Margin="0,12,0,4" FontSize="12"
+                                           Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12"
+                                           Text="Tape le mot puis ta recherche dans la barre : « yt minecraft » cherche sur YouTube." />
+                                <ItemsControl x:Name="BuiltInShortcutList" Margin="0,8,0,0" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                                <TextBlock Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40" />
+                                                <TextBlock Text="{Binding Name}" FontSize="12"
+                                                           Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
-                            <!-- Les tiens -->
-                            <ItemsControl x:Name="ShortcutList" Margin="-6,8,-6,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="6,1,2,1">
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" FontSize="10"
-                                                    Content="&#xE711;" Click="ShortcutRemove_Click" ToolTip="Retirer ce raccourci"
-                                                    AutomationProperties.Name="Retirer ce raccourci" />
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                       ToolTip="{Binding Url}" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                <!-- Les tiens -->
+                                <ItemsControl x:Name="ShortcutList" Margin="-6,8,-6,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="6,1,2,1">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" FontSize="10"
+                                                        Content="&#xE711;" Click="ShortcutRemove_Click" ToolTip="Retirer ce raccourci" />
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Url}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
-                            <DockPanel Margin="0,10,0,0">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" Margin="4,0,-4,0"
-                                        Content="&#xE710;" Click="ShortcutAdd_Click" ToolTip="Ajouter ce raccourci"
-                                        AutomationProperties.Name="Ajouter ce raccourci" />
-                                <TextBox x:Name="ShortcutKeyBox" DockPanel.Dock="Left" Style="{StaticResource SmallField}" Width="58"
-                                         Tag="mot" MaxLength="12" KeyDown="ShortcutBox_KeyDown"
-                                         AutomationProperties.Name="Mot du raccourci" />
-                                <TextBox x:Name="ShortcutUrlBox" Style="{StaticResource SmallField}" Margin="6,0,0,0"
-                                         Tag="leboncoin.fr" MaxLength="1000" KeyDown="ShortcutBox_KeyDown"
-                                         AutomationProperties.Name="Adresse du site" />
-                            </DockPanel>
-                            <TextBlock x:Name="ShortcutHintText" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                <DockPanel Margin="0,10,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" Margin="4,0,-4,0"
+                                            Content="&#xE710;" Click="ShortcutAdd_Click" ToolTip="Ajouter ce raccourci" />
+                                    <TextBox x:Name="ShortcutKeyBox" DockPanel.Dock="Left" Style="{StaticResource SmallField}" Width="58"
+                                             Tag="mot" MaxLength="12" KeyDown="ShortcutBox_KeyDown"
+                                             AutomationProperties.Name="Mot du raccourci" />
+                                    <TextBox x:Name="ShortcutUrlBox" Style="{StaticResource SmallField}" Margin="6,0,0,0"
+                                             Tag="leboncoin.fr" MaxLength="1000" KeyDown="ShortcutBox_KeyDown"
+                                             AutomationProperties.Name="Adresse du site" />
+                                </DockPanel>
+                                <TextBlock x:Name="ShortcutHintText" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryLabelBrush}" />
 
-                            <Border Height="1" Margin="0,14,0,10" Background="{DynamicResource SeparatorBrush}" />
-                            <TextBlock x:Name="SettingsVersionText" FontSize="11"
-                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
-                        </StackPanel>
+                                <Border Height="1" Margin="0,14,0,10" Background="{DynamicResource SeparatorBrush}" />
+                                <TextBlock x:Name="SettingsVersionText" FontSize="11"
+                                           Foreground="{DynamicResource SecondaryLabelBrush}" />
+                            </StackPanel>
                         </ScrollViewer>
                     </Border>
 

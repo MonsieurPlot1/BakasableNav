@@ -48,6 +48,6 @@ public static class SmartSearch
     {
         var host = Uri.TryCreate(settings.SearchUrl.Replace("{0}", ""), UriKind.Absolute, out var uri) ? uri.Host : "";
         return new("\uE721", text, "Chercher sur " + (host == "duckduckgo.com" ? "DuckDuckGo" : host),
-            settings.SearchUrl.Replace("{0}", Uri.EscapeDataString(text)));
+            AddressHelper.SearchFor(text, settings.SearchUrl));
     }
 }

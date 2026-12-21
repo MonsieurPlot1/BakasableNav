@@ -5,7 +5,8 @@ public enum AdResourceKind { SubDocument, Script, Image, Stylesheet, Media, Font
 
 /// <summary>
 /// Moteur de blocage des pubs : lit des listes Adblock Plus / uBlock et garde
-/// seulement les règles simples de la forme ||site^ (avec options).
+/// les règles simples de la forme ||site^ (avec options), plus les exceptions qui visent
+/// une partie d'un site (@@||site/lecteur.js) : sans elles, des pages et des vidéos seraient cassées.
 /// L'objet ne change plus après Parse : on peut l'utiliser depuis plusieurs threads.
 /// </summary>
 public sealed class AdFilter
@@ -18,6 +19,8 @@ public sealed class AdFilter
         public bool Allow;
         public bool Important;
         public bool ThirdParty;
+        public bool FirstParty;
+        public string? Path; // exceptions seulement : début de l'adresse après le nom du site, avec * et ^
         public int KindMask = AllKinds;
         public string[]? IncludeDomains;
         public string[]? ExcludeDomains;
@@ -81,21 +84,20 @@ public sealed class AdFilter
             // Règles cosmétiques ou de script : on ne les garde jamais.
             if (span.Contains('#')) continue;
 
-            int caret = span.IndexOf('^');
-            if (caret < 0) continue;
-            var host = span[..caret];
-            var rest = span[(caret + 1)..];
+            int end = allow ? span.IndexOfAny('^', '/', '$') : span.IndexOf('^');
+            if (end < 0) continue;
+            var host = span[..end];
             if (!IsValidHost(host)) continue;
 
-            ReadOnlySpan<char> options = default;
-            if (rest.Length > 0)
-            {
-                if (rest[0] != '$') continue;
-                options = rest[1..];
-            }
+            int dollar = span.LastIndexOf('$');
+            ReadOnlySpan<char> options = dollar >= end ? span[(dollar + 1)..] : default;
+            var path = dollar >= end ? span[end..dollar] : span[end..];
+            bool wholeSite = path.Length == 0 || path is "^" or "/";
+            if (!wholeSite && !allow) continue;
 
             var rule = ParseOptions(options, allow);
             if (rule is null) continue;
+            if (!wholeSite) rule.Path = path.ToString().ToLowerInvariant();
 
             var key = host.ToString().ToLowerInvariant();
             rules.TryGetValue(key, out var head);
@@ -153,7 +155,8 @@ public sealed class AdFilter
                 case "third-party": case "3p":
                     rule.ThirdParty = true; continue;
                 case "~third-party": case "1p": case "first-party":
-                    return null;
+                    if (!allow) return null;
+                    rule.FirstParty = true; continue;
                 case "important":
                     rule.Important = true; continue;
                 case "match-case":
@@ -221,9 +224,9 @@ public sealed class AdFilter
 
     /// <summary>
     /// requestHost : hôte de la ressource demandée. pageHost : hôte de la page
-    /// (null pour une page interne). Renvoie true s'il faut bloquer.
+    /// (null pour une page interne). path : le reste de l'adresse. Renvoie true s'il faut bloquer.
     /// </summary>
-    public bool ShouldBlock(string requestHost, string? pageHost, AdResourceKind kind)
+    public bool ShouldBlock(string requestHost, string? pageHost, AdResourceKind kind, string path = "/")
     {
         if (RuleCount == 0 || string.IsNullOrEmpty(requestHost)) return false;
 
@@ -253,15 +256,16 @@ public sealed class AdFilter
                         if (!pageReady) { page = pageHost?.TrimEnd('.').ToLowerInvariant(); pageReady = true; }
                         if (!DomainsMatch(rule, page)) continue;
                     }
-                    if (rule.ThirdParty)
+                    if (rule.ThirdParty || rule.FirstParty)
                     {
                         if (thirdState < 0)
                         {
                             if (!pageReady) { page = pageHost?.TrimEnd('.').ToLowerInvariant(); pageReady = true; }
                             thirdState = (page is null || SiteOf(page) != SiteOf(fullHost)) ? 1 : 0;
                         }
-                        if (thirdState == 0) continue;
+                        if (thirdState == (rule.ThirdParty ? 0 : 1)) continue;
                     }
+                    if (rule.Path is not null && !PathMatches(rule.Path, path)) continue;
 
                     if (rule.Allow) allowFound = true;
                     else if (rule.Important) return true;
@@ -277,6 +281,30 @@ public sealed class AdFilter
         }
         return blockFound && !allowFound;
     }
+
+    /// <summary>
+    /// « /lecteur/*.js » : l'adresse doit commencer par ce modèle. * = n'importe quoi,
+    /// ^ = un séparateur (/, ?, &amp;… ou la fin), | à la fin = rien après.
+    /// </summary>
+    private static bool PathMatches(ReadOnlySpan<char> pattern, ReadOnlySpan<char> path)
+    {
+        int p = 0, s = 0, star = -1, mark = 0;
+        while (true)
+        {
+            if (p == pattern.Length) return true; // le reste de l'adresse est libre
+            char c = pattern[p];
+            if (c == '*') { star = ++p; mark = s; continue; }
+            if (c == '|' && p == pattern.Length - 1 && s == path.Length) return true;
+            if (c == '^' && s == path.Length && p == pattern.Length - 1) return true;
+
+            if (s < path.Length && (c == '^' ? IsSeparator(path[s]) : char.ToLowerInvariant(path[s]) == c)) { p++; s++; continue; }
+            if (star < 0 || mark >= path.Length) return false;
+            p = star; // on allonge ce que * recouvre et on réessaie
+            s = ++mark;
+        }
+    }
+
+    private static bool IsSeparator(char c) => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.' or '%');
 
     private static bool DomainsMatch(Rule rule, string? page)
     {

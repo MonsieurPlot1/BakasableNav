@@ -26,14 +26,14 @@ public partial class MainWindow
     private const string YouTubeMessage = "bakasable:yt-ads:";
 
     private readonly FilterListStore _filters = new(Path.Combine(AppSettings.DataDir, "Filtres"));
-    private DateTime _adBlockPopupClosedAt;
+    private BubbleToggle _adBlockBubble = null!;
     private bool _updatingAdBlockUi;
 
     private void InitAdBlock()
     {
         // Les listes se chargent et se mettent à jour en arrière-plan : la fenêtre n'attend pas.
         _filters.Changed += () => Dispatcher.InvokeAsync(UpdateAdBlockUi);
-        AdBlockPopup.Closed += (_, _) => _adBlockPopupClosedAt = DateTime.UtcNow;
+        _adBlockBubble = new BubbleToggle(AdBlockPopup, AdBlockButton);
         _ = _filters.StartAsync();
         UpdateAdBlockUi();
     }
@@ -58,10 +58,10 @@ public partial class MainWindow
             string.Equals(uri.Host, pageHost, StringComparison.OrdinalIgnoreCase)) return;
 
         // Site mis en pause par toi : on ne touche à rien.
-        if (pageHost != null && _settings.AdBlockPausedSites.Contains(SiteHelper.SiteOf(pageHost))) return;
+        if (IsAdBlockPaused(pageHost)) return;
 
         var kind = KindOf(context);
-        if (!_filters.Current.ShouldBlock(uri.Host, pageHost, kind)) return;
+        if (!_filters.Current.ShouldBlock(uri.Host, pageHost, kind, uri.PathAndQuery)) return;
 
         e.Response = kind switch
         {
@@ -73,6 +73,9 @@ public partial class MainWindow
         tab.BlockedCount++;
         if (tab == _active) UpdateAdBlockUi();
     }
+
+    private bool IsAdBlockPaused(string? pageHost) =>
+        pageHost != null && _settings.AdBlockPausedSites.Contains(SiteHelper.SiteOf(pageHost));
 
     private CoreWebView2WebResourceResponse Respond(byte[] body, string contentType) =>
         _env!.CreateWebResourceResponse(new MemoryStream(body, writable: false), 200, "OK",
@@ -133,7 +136,7 @@ public partial class MainWindow
         catch (Exception) { return; }
         if (newTab)
         {
-            if (text != null && tab.View.CoreWebView2 is { } core) OnNewTabMessage(core, text);
+            if (text != null && tab.Core is { } core) OnNewTabMessage(tab, core, text);
             return;
         }
         if (text == null || !text.StartsWith(YouTubeMessage, StringComparison.Ordinal)) return;
@@ -153,7 +156,7 @@ public partial class MainWindow
 
     private void UpdateAdBlockUi()
     {
-        var host = HostOf(_active?.View.CoreWebView2?.Source ?? string.Empty);
+        var host = HostOf(_active?.Core?.Source ?? string.Empty);
         var site = host != null ? SiteHelper.SiteOf(host) : null;
         bool paused = site != null && _settings.AdBlockPausedSites.Contains(site);
         int count = _active?.BlockedCount ?? 0;
@@ -184,8 +187,7 @@ public partial class MainWindow
 
     private void AdBlock_Click(object sender, RoutedEventArgs e)
     {
-        // Le clic qui vient de fermer le panneau ne doit pas le rouvrir aussitôt.
-        if (DateTime.UtcNow - _adBlockPopupClosedAt < TimeSpan.FromMilliseconds(300)) return;
+        if (!_adBlockBubble.ShouldOpen()) return;
         UpdateAdBlockUi();
         AdBlockPopup.IsOpen = true;
     }
@@ -195,7 +197,7 @@ public partial class MainWindow
     {
         if (_updatingAdBlockUi) return;
         var tab = _active;
-        var core = tab?.View.CoreWebView2;
+        var core = tab?.Core;
         var host = HostOf(core?.Source ?? string.Empty);
         if (tab == null || core == null || host == null) return;
 
@@ -207,11 +209,11 @@ public partial class MainWindow
         // YouTube : on ajoute ou retire aussi le script anti-pubs, dans tous les onglets.
         if (site == YouTubeSite)
             foreach (var t in _tabs.ToList())
-                if (t.View.CoreWebView2 is { } c) await SyncYouTubeScriptAsync(t, c);
+                if (t.Core is { } c) await SyncYouTubeScriptAsync(t, c);
 
         // On recharge la page pour que le changement se voie tout de suite.
         tab.BlockedCount = 0;
-        core.Reload();
+        tab.Core?.Reload();
         UpdateAdBlockUi();
     }
 }

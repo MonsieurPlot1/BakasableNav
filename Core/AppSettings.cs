@@ -8,8 +8,12 @@ public sealed class AppSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static string DataDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BakasableNav");
+    public static string DataDir { get; } =
+#if DEBUG
+        // Version de test seulement : BAKASABLE_DATA range tout ailleurs, sans toucher aux vrais réglages.
+        Environment.GetEnvironmentVariable("BAKASABLE_DATA") is { Length: > 0 } test ? test :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BakasableNav");
 
     private static string FilePath => Path.Combine(DataDir, "settings.json");
 
@@ -39,24 +43,57 @@ public sealed class AppSettings
 
     public static AppSettings Load()
     {
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            try
+            {
+                if (!File.Exists(FilePath)) return new AppSettings();
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                settings.Repair();
+                return settings;
+            }
+            catch (JsonException)
+            {
+                // Fichier abîmé : on repart des réglages par défaut, en gardant l'ancien à côté.
+                try { File.Copy(FilePath, FilePath + ".abime", overwrite: true); }
+                catch (Exception) { /* tant pis pour la copie */ }
+                return new AppSettings();
+            }
+            catch (Exception)
+            {
+                // Fichier occupé un instant (antivirus, sauvegarde…) : on réessaie avant d'abandonner.
+                if (attempt >= 5) return new AppSettings();
+                Thread.Sleep(100);
+            }
         }
-        catch (Exception)
-        {
-            // Fichier abîmé : on repart des réglages par défaut.
-        }
-        return new AppSettings();
     }
+
+    // Fichier modifié à la main : une valeur vide ou absurde ne doit pas empêcher le navigateur de marcher.
+    private void Repair()
+    {
+        KeptSites = Clean(KeptSites);
+        AdBlockPausedSites = Clean(AdBlockPausedSites);
+        DownloadConnections = Math.Clamp(DownloadConnections, 1, 32);
+        if (SearchUrl is null || !SearchUrl.Contains("{0}") || !Uri.TryCreate(SearchUrl.Replace("{0}", "a"), UriKind.Absolute, out _))
+            SearchUrl = new AppSettings().SearchUrl;
+        Shortcuts = (Shortcuts ?? [])
+            .Where(s => s is { Key.Length: > 0, Url: not null } && Uri.TryCreate(s.Url.Replace("{0}", "a"), UriKind.Absolute, out _))
+            .ToList();
+        foreach (var shortcut in Shortcuts) shortcut.Name ??= shortcut.Key;
+    }
+
+    private static HashSet<string> Clean(HashSet<string>? sites) =>
+        (sites ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public void Save()
     {
         try
         {
+            // On écrit à côté, puis on échange : une coupure de courant ne laisse jamais un fichier à moitié écrit.
             Directory.CreateDirectory(DataDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            var temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, JsonOptions));
+            File.Move(temp, FilePath, overwrite: true);
         }
         catch (Exception)
         {

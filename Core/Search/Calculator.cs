@@ -45,8 +45,8 @@ public static partial class Calculator
         return value.ToString(extreme ? "G6" : format, French);
     }
 
-    // 21/12/2026, 21-12-26, 2026-12-21, 06-12-34-56-78
-    [GeneratedRegex(@"^(\d{1,2}([-/])\d{1,2}\2(\d{2}|\d{4})|\d{4}([-/])\d{1,2}\4\d{1,2}|0\d([-/]\d{2}){4})$")]
+    // 21/12/2026, 21-12-26, 2026-12-21, 06-12-34-56-78, 2024-2025 (années), 4-4-2 (tactique de foot)
+    [GeneratedRegex(@"^(\d{1,2}([-/])\d{1,2}\2(\d{2}|\d{4})|\d{4}([-/])\d{1,2}\4\d{1,2}|0\d([-/]\d{2}){4}|(19|20)\d\d[-/](19|20)\d\d|\d(-\d){2,3})$")]
     private static partial Regex DateLike();
 
     [GeneratedRegex(@"(?<=\d)[ \u00A0\u202F](?=\d{3}(\D|$))")]

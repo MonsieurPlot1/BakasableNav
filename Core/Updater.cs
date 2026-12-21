@@ -144,7 +144,9 @@ public sealed class Updater
             if (!response.IsSuccessStatusCode) return false;
             await using var source = await response.Content.ReadAsStreamAsync();
             await using var target = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None);
-            await source.CopyToAsync(target);
+            // Connexion bloquée : on abandonne et on réessaiera plus tard, au lieu d'attendre pour toujours.
+            using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(30));
+            await source.CopyToAsync(target, limit.Token);
         }
 
         if (HashOf(part) != sha256)
@@ -232,12 +234,18 @@ public sealed class Updater
                 return false;
             }
 
+            // Copie complète d'abord, à côté : si le PC s'éteint au milieu, l'ancien .exe est toujours là.
+            var fresh = exe + ".old-neuf"; // (ce nom est aussi effacé par CleanupOldExe s'il en reste un)
+            File.Copy(newExe, fresh, overwrite: true);
+            if (HashOf(fresh) != expected) throw new IOException("copie incomplète");
+
             // L'ancien .exe s'écarte (renommer un programme en marche est permis), le nouveau prend sa place.
+            // Deux renommages : presque instantané.
             var old = FreeOldName(exe);
             File.Move(exe, old);
             try
             {
-                File.Copy(newExe, exe);
+                File.Move(fresh, exe);
             }
             catch (Exception)
             {
@@ -320,7 +328,13 @@ public sealed class Updater
         try
         {
             var start = new ProcessStartInfo(exe) { UseShellExecute = false };
-            foreach (var arg in args) start.ArgumentList.Add(arg);
+            int length = 0;
+            foreach (var arg in args)
+            {
+                // Windows refuse de lancer un programme avec plus de 32 000 caractères d'adresses.
+                if ((length += arg.Length + 3) > 30_000) break;
+                start.ArgumentList.Add(arg);
+            }
             Process.Start(start);
         }
         catch (Exception ex)

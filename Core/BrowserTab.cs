@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
 namespace BakasableNav;
@@ -16,6 +17,31 @@ public sealed class BrowserTab : INotifyPropertyChanged
     public BrowserTab(WebView2 view) => View = view;
 
     public WebView2 View { get; }
+
+    /// <summary>
+    /// Le moteur de la page, ou null s'il n'est pas (ou plus) utilisable : onglet en train de s'ouvrir,
+    /// déjà fermé, ou moteur planté. Lire View.CoreWebView2 directement lance une erreur dans ces cas-là.
+    /// </summary>
+    public CoreWebView2? Core
+    {
+        get
+        {
+            try { return View.CoreWebView2; }
+            catch (Exception) { return null; }
+        }
+    }
+
+    /// <summary>Adresse à ouvrir dès que le moteur de l'onglet est prêt.</summary>
+    public string? StartUrl { get; set; }
+
+    /// <summary>Dernière adresse affichée : sert à rouvrir l'onglet si le moteur plante.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>Onglet qui a ouvert celui-ci : on y revient quand celui-ci se ferme (fenêtre de connexion…).</summary>
+    public BrowserTab? Opener { get; set; }
+
+    /// <summary>Onglet fermé, gardé le temps d'un téléchargement : sa page a déjà été remplacée par une page vide.</summary>
+    public bool IsEmptied { get; set; }
 
     public string Title { get => _title; set => Set(ref _title, value); }
 

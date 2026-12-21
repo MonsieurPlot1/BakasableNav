@@ -24,8 +24,14 @@ public sealed class DownloadItem : INotifyPropertyChanged
     internal CancellationTokenSource? Cts { get; set; }
     internal bool CancelRequested { get; set; }
 
+    // Pour redemander le lien au site si l'ancien est refusé.
+    internal string? SourceUrl { get; init; }
+    internal bool LinkRefused { get; set; }
+    internal bool Renewing { get; set; }
+
     // … ou le moteur du navigateur (petits fichiers, cas particuliers).
     internal CoreWebView2DownloadOperation? Native { get; init; }
+    internal CoreWebView2? Owner { get; init; } // la page d'où il vient : fermée, elle l'arrêterait
 
     internal long LastSampleBytes { get; set; }
 

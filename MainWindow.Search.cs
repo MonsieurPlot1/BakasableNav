@@ -22,7 +22,6 @@ public partial class MainWindow
         LocationChanged += (_, _) => CloseSuggestions();
         SizeChanged += (_, _) => CloseSuggestions();
         Deactivated += (_, _) => CloseSuggestions();
-        BuiltInShortcutList.ItemsSource = SearchShortcut.BuiltIn;
         RefreshShortcutList();
     }
 
@@ -82,7 +81,18 @@ public partial class MainWindow
             RunSuggestion(first);
             return;
         }
-        GoFromAddressBar(AddressHelper.ToUrl(AddressBox.Text, _settings.SearchUrl) ?? NewTabUrl);
+        CloseSuggestions();
+        if (_active != null) OpenTyped(_active, AddressBox.Text);
+        FocusPage();
+    }
+
+    /// <summary>Ouvre ce qui a été tapé : une adresse, ou une recherche.</summary>
+    private void OpenTyped(BrowserTab tab, string text)
+    {
+        // Site tapé sans « https:// » qui ne marche qu'en HTTP : la barre « Ouvrir quand même » s'affichera.
+        tab.PendingUpgradeFrom = AddressHelper.HttpFallback(text);
+        var url = AddressHelper.ToUrl(text, _settings.SearchUrl) ?? NewTabUrl;
+        if (!OpenUrl(tab, url)) OpenUrl(tab, AddressHelper.SearchFor(text, _settings.SearchUrl));
     }
 
     private void RunSuggestion(SearchSuggestion suggestion)
@@ -102,7 +112,7 @@ public partial class MainWindow
     private void GoFromAddressBar(string url)
     {
         CloseSuggestions();
-        _active?.View.CoreWebView2?.Navigate(url);
+        if (_active != null) OpenUrl(_active, url);
         FocusPage();
     }
 
@@ -111,7 +121,7 @@ public partial class MainWindow
     // =====================================================================
 
     // La page demande quoi afficher pendant qu'on tape, puis où aller : c'est le navigateur qui répond.
-    private void OnNewTabMessage(CoreWebView2 core, string text)
+    private void OnNewTabMessage(BrowserTab tab, CoreWebView2 core, string text)
     {
         if (text.Length > 4000) return;
 
@@ -132,8 +142,10 @@ public partial class MainWindow
             var chosen = items.ElementAtOrDefault(index) ?? items.FirstOrDefault();
             if (chosen?.Value is { } value)
                 core.PostWebMessageAsJson(JsonSerializer.Serialize(new { set = value }));
-            else if ((chosen?.Url ?? AddressHelper.ToUrl(query, _settings.SearchUrl)) is { } url)
-                core.Navigate(url);
+            else if (chosen?.Url is { } url)
+                OpenUrl(tab, url);
+            else
+                OpenTyped(tab, query);
         }
     }
 
@@ -143,6 +155,10 @@ public partial class MainWindow
 
     private void RefreshShortcutList()
     {
+        // Un des tiens prend le même mot : celui du navigateur ne sert plus, on ne le montre plus.
+        BuiltInShortcutList.ItemsSource = SearchShortcut.BuiltIn
+            .Where(b => !_settings.Shortcuts.Any(s => string.Equals(s.Key, b.Key, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
         ShortcutList.ItemsSource = _settings.Shortcuts.ToList();
         ShortcutList.Visibility = _settings.Shortcuts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
