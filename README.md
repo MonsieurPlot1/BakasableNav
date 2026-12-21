@@ -59,7 +59,7 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 ## Prévu
 
 - Coffre à mots de passe chiffré.
-- Page de réglages, liste des sites gardés, favoris.
+- Plus de réglages dans la bulle ⚙, liste des sites gardés, favoris.
 
 ## Raccourcis
 
