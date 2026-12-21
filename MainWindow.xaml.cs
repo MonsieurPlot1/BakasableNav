@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         Accent.Set(Accent.FromHex(_settings.AccentColor) ?? Accent.Default);
         InitializeComponent();
         InitAccent();
+        InitSearch();
         TabStrip.ItemsSource = _tabs;
 
         _downloads = new DownloadManager(_settings);
@@ -910,9 +911,7 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Enter)
         {
-            var target = AddressHelper.ToUrl(AddressBox.Text, _settings.SearchUrl) ?? NewTabUrl;
-            _active?.View.CoreWebView2?.Navigate(target);
-            FocusPage();
+            SubmitAddress(); // raccourci, calcul, adresse ou recherche (voir MainWindow.Search.cs)
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -931,13 +930,18 @@ public partial class MainWindow : Window
 
     private void AddressBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        CloseSuggestions();
         UpdateAddressMode();
         // Clic ailleurs dans le navigateur : on remet l'adresse de la page si on a tapé sans valider.
         // (Si on passe juste à une autre fenêtre, on garde ce qui a été tapé.)
         if (e.NewFocus != null) UpdateToolbar();
     }
 
-    private void AddressBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateAddressMode();
+    private void AddressBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateAddressMode();
+        UpdateSuggestions();
+    }
 
     // Premier clic dans la barre d'adresse : tout sélectionner (au lieu de placer le curseur).
     private void AddressBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -74,6 +74,7 @@
                                        Foreground="{DynamicResource SecondaryLabelBrush}" />
                             <TextBox x:Name="AddressBox" Grid.Column="1" Style="{StaticResource AddressBoxStyle}"
                                      Opacity="0"
+                                     PreviewKeyDown="AddressBox_PreviewKeyDown"
                                      KeyDown="AddressBox_KeyDown"
                                      GotKeyboardFocus="AddressBox_GotKeyboardFocus"
                                      LostKeyboardFocus="AddressBox_LostKeyboardFocus"
@@ -253,6 +254,63 @@
                 </DockPanel>
             </Border>
 
+            <!-- Recherche Bakasable : raccourcis et calculs, sous la barre d'adresse.
+                 Rien n'y prend le focus : on continue de taper dans la barre. -->
+            <Popup x:Name="SuggestionPopup" PlacementTarget="{Binding ElementName=AddressArea}"
+                   Placement="Bottom" VerticalOffset="6"
+                   StaysOpen="True" AllowsTransparency="True" PopupAnimation="None" Focusable="False">
+                <Grid Margin="16,0,16,28">
+                    <Border CornerRadius="14" Background="{DynamicResource PopoverBrush}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.3" Color="Black" />
+                        </Border.Effect>
+                    </Border>
+                    <Border x:Name="SuggestionPanel" CornerRadius="14" BorderThickness="1" Padding="5" SnapsToDevicePixels="True"
+                            Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
+                        <ListBox x:Name="SuggestionList" Focusable="False" Background="Transparent" BorderThickness="0" Padding="0"
+                                 Foreground="{DynamicResource LabelBrush}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="Suggestions">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                    <Setter Property="AutomationProperties.HelpText" Value="{Binding Detail}" />
+                                    <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Suggestion_Click" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Row" CornerRadius="9" Padding="10,8" Background="Transparent">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Left" Width="16" Margin="0,1,10,0" VerticalAlignment="Center"
+                                                                   FontFamily="{StaticResource IconFont}" FontSize="13" Text="{Binding Glyph}"
+                                                                   Foreground="{DynamicResource AccentTextBrush}" />
+                                                        <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                                                   Text="{Binding Detail}" Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
+                                                                   Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverFillBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource PressedFillBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Border>
+                </Grid>
+            </Popup>
+
             <!-- Panneau des téléchargements : une bulle avec une flèche qui pointe vers le bouton ⬇ -->
             <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}"
                    Placement="Bottom" HorizontalOffset="-300" VerticalOffset="4"
@@ -399,7 +457,7 @@
                 </Grid>
             </Popup>
 
-            <!-- Bulle des réglages : couleur du navigateur (avec le mélangeur) -->
+            <!-- Bulle des réglages : couleur du navigateur (avec le mélangeur) et raccourcis de recherche -->
             <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsButton}"
                    Placement="Bottom" HorizontalOffset="-240" VerticalOffset="4"
                    StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
@@ -417,6 +475,11 @@
 
                     <Border Grid.Row="1" Width="300" CornerRadius="14" BorderThickness="1" SnapsToDevicePixels="True"
                             Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
+                        <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+                            </ScrollViewer.Resources>
                         <StackPanel Margin="16,12,16,14">
                             <TextBlock Text="Réglages" FontSize="13" FontWeight="Bold" />
 
@@ -424,10 +487,65 @@
                                        Foreground="{DynamicResource SecondaryLabelBrush}" />
                             <local:ColorPicker x:Name="SettingsColorPicker" Columns="5" />
 
+                            <Border Height="1" Margin="0,14,0,0" Background="{DynamicResource SeparatorBrush}" />
+
+                            <TextBlock Text="Raccourcis de recherche" Margin="0,12,0,4" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                            <TextBlock TextWrapping="Wrap" FontSize="12"
+                                       Text="Tape le mot puis ta recherche dans la barre : « yt minecraft » cherche sur YouTube." />
+                            <ItemsControl x:Name="BuiltInShortcutList" Margin="0,8,0,0" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                                            <TextBlock Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12"
+                                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Les tiens -->
+                            <ItemsControl x:Name="ShortcutList" Margin="-6,8,-6,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="6,1,2,1">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" FontSize="10"
+                                                    Content="&#xE711;" Click="ShortcutRemove_Click" ToolTip="Retirer ce raccourci"
+                                                    AutomationProperties.Name="Retirer ce raccourci" />
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" MinWidth="40"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Url}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <DockPanel Margin="0,10,0,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallRoundButton}" Margin="4,0,-4,0"
+                                        Content="&#xE710;" Click="ShortcutAdd_Click" ToolTip="Ajouter ce raccourci"
+                                        AutomationProperties.Name="Ajouter ce raccourci" />
+                                <TextBox x:Name="ShortcutKeyBox" DockPanel.Dock="Left" Style="{StaticResource SmallField}" Width="58"
+                                         Tag="mot" MaxLength="12" KeyDown="ShortcutBox_KeyDown"
+                                         AutomationProperties.Name="Mot du raccourci" />
+                                <TextBox x:Name="ShortcutUrlBox" Style="{StaticResource SmallField}" Margin="6,0,0,0"
+                                         Tag="leboncoin.fr" MaxLength="1000" KeyDown="ShortcutBox_KeyDown"
+                                         AutomationProperties.Name="Adresse du site" />
+                            </DockPanel>
+                            <TextBlock x:Name="ShortcutHintText" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+
                             <Border Height="1" Margin="0,14,0,10" Background="{DynamicResource SeparatorBrush}" />
                             <TextBlock x:Name="SettingsVersionText" FontSize="11"
                                        Foreground="{DynamicResource SecondaryLabelBrush}" />
                         </StackPanel>
+                        </ScrollViewer>
                     </Border>
 
                     <Path Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right"

@@ -18,6 +18,12 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 ## Ce qu'il fait
 
 - **Onglets** de même largeur sous la barre d'outils, et **barre d'adresse** qui comprend une adresse ou une recherche (DuckDuckGo).
+- **Recherche Bakasable** 🔎 : la barre d'adresse et la page Nouvel onglet répondent elles-mêmes à certaines choses. Tout est calculé sur ton PC, rien n'est envoyé pendant que tu tapes.
+  - **Raccourcis** : `yt minecraft` cherche sur YouTube, `wiki volcan` sur Wikipédia. Le mot tout seul ouvre le site.
+    - Fournis : `yt` YouTube, `tw` Twitch, `wiki` Wikipédia, `g` Google, `img` images, `gmap` Google Maps, `trad` traduction, `stm` Steam, `rbx` Roblox, `rdt` Reddit, `gh` GitHub, `amz` Amazon.
+    - Les tiens s'ajoutent dans la bulle ⚙ : un mot et l'adresse du site. Pour chercher directement sur le site, colle l'adresse de sa page de résultats pour le mot « test ».
+  - **Calculs** : `125*4`, `20% de 50` ou `80 + 10%` affichent le résultat sous la barre.
+  - Tout le reste part vers DuckDuckGo, comme avant. La deuxième ligne de la liste (flèche bas) cherche toujours le texte tel quel.
 - **Design inspiré des règles d'Apple** (Human Interface Guidelines), adapté à Windows :
   - adresse au centre, avec juste le nom du site au repos ;
   - boutons regroupés dans des pilules arrondies ;

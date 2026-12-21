@@ -12,13 +12,13 @@
     --bg: #F5F5F7; --text: rgba(0,0,0,.85); --muted: rgba(0,0,0,.6);
     --field: #FFFFFF; --field-line: rgba(0,0,0,.09); --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
     --accent: #0A84FF; --on-accent: #FFFFFF; --accent-text: #0A84FF; --ring: rgba(10,132,255,.45);
-    --chip: rgba(0,0,0,.045);
+    --chip: rgba(0,0,0,.045); --selected: rgba(0,0,0,.09); --panel: #FFFFFF;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #1C1C1E; --text: rgba(255,255,255,.85); --muted: rgba(255,255,255,.55);
       --field: rgba(255,255,255,.07); --field-line: rgba(255,255,255,.1); --shadow: none;
-      --chip: rgba(255,255,255,.06);
+      --chip: rgba(255,255,255,.06); --selected: rgba(255,255,255,.13); --panel: #2C2C2E;
     }
   }
 
@@ -55,6 +55,19 @@
   input::placeholder { color: var(--muted); }
   input:focus { box-shadow: 0 0 0 3px var(--ring), var(--shadow); }
 
+  /* Recherche Bakasable : raccourcis et calculs, sous le champ */
+  #answers {
+    position: absolute; left: 0; right: 0; top: 56px; z-index: 1; padding: 5px; text-align: left;
+    background: var(--panel); border: 1px solid var(--field-line); border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  }
+  #answers[hidden] { display: none; }
+  #answers div { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-radius: 11px; cursor: pointer; }
+  #answers div:hover { background: var(--chip); }
+  #answers div[aria-selected="true"] { background: var(--selected); }
+  #answers b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+  #answers span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
   ul { list-style: none; padding: 0; margin: 22px 0 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   li {
     display: inline-flex; align-items: center; gap: 6px;
@@ -74,7 +87,9 @@
       <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
         <circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path>
       </svg>
-      <input name="q" placeholder="Rechercher avec DuckDuckGo" aria-label="Rechercher avec DuckDuckGo" autocomplete="off" autofocus>
+      <input name="q" placeholder="Rechercher, calculer, ou « yt minecraft »" aria-label="Rechercher" autocomplete="off" spellcheck="false"
+             aria-controls="answers" autofocus>
+      <div id="answers" role="listbox" aria-label="Suggestions" hidden></div>
     </form>
 
     <ul aria-label="Protections actives">
@@ -83,5 +98,55 @@
       <li><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"></path></svg>Cookies effacés à la fermeture, sauf sites gardés ★</li>
     </ul>
   </main>
+
+<script>
+  // La page ne décide de rien : elle montre ce que le navigateur répond (voir MainWindow.Search.cs).
+  (() => {
+    const app = window.chrome && window.chrome.webview;
+    if (!app) return; // sans le navigateur, le formulaire cherche tout seul avec DuckDuckGo
+    const form = document.querySelector('form'), input = form.q, list = document.getElementById('answers');
+    let selected = 0;
+
+    const select = i => {
+      selected = i;
+      [...list.children].forEach((row, n) => row.setAttribute('aria-selected', n === i));
+    };
+    const show = items => {
+      list.replaceChildren(...items.map((item, i) => {
+        const row = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('span');
+        row.setAttribute('role', 'option');
+        title.textContent = item.title;
+        detail.textContent = item.detail;
+        row.append(title, detail);
+        row.addEventListener('mousedown', e => { e.preventDefault(); go(i); });
+        return row;
+      }));
+      list.hidden = items.length === 0;
+      select(0);
+    };
+    const go = i => { if (input.value.trim()) app.postMessage('bakasable:go:' + i + ':' + input.value); };
+
+    input.addEventListener('input', () => { select(0); app.postMessage('bakasable:ask:' + input.value); });
+    input.addEventListener('blur', () => { list.hidden = true; });
+    input.addEventListener('focus', () => { list.hidden = list.children.length === 0; });
+    input.addEventListener('keydown', e => {
+      const count = list.children.length;
+      if (list.hidden || !count) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        select((selected + (e.key === 'ArrowDown' ? 1 : count - 1)) % count);
+      } else if (e.key === 'Escape') show([]);
+    });
+    form.addEventListener('submit', e => { e.preventDefault(); go(selected); });
+
+    app.addEventListener('message', e => {
+      if (typeof e.data.set === 'string') { // résultat d'un calcul : il reste dans le champ, sélectionné
+        input.value = e.data.set;
+        input.select();
+        show([]);
+      } else if (e.data.q === input.value) show(e.data.items);
+    });
+  })();
+</script>
 </body>
 </html>

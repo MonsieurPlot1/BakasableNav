@@ -123,13 +123,19 @@ public partial class MainWindow
     // Le script YouTube nous dit combien de pubs il a retirées : on les ajoute au compteur du bouclier.
     private void OnWebMessageReceived(BrowserTab tab, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        // Seul notre script, sur YouTube, parle au navigateur : tout le reste est ignoré.
+        // Seuls la page Nouvel onglet et notre script sur YouTube parlent au navigateur : tout le reste est ignoré.
+        bool newTab = IsNewTabUrl(e.Source);
         var host = HostOf(e.Source);
-        if (host == null || SiteHelper.SiteOf(host) != YouTubeSite) return;
+        if (!newTab && (host == null || SiteHelper.SiteOf(host) != YouTubeSite)) return;
 
         string? text;
         try { text = e.TryGetWebMessageAsString(); }
         catch (Exception) { return; }
+        if (newTab)
+        {
+            if (text != null && tab.View.CoreWebView2 is { } core) OnNewTabMessage(core, text);
+            return;
+        }
         if (text == null || !text.StartsWith(YouTubeMessage, StringComparison.Ordinal)) return;
         if (!int.TryParse(text.AsSpan(YouTubeMessage.Length), out int count) || count is <= 0 or > 1000) return;
 

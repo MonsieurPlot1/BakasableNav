@@ -34,6 +34,9 @@ public sealed class AppSettings
     /// <summary>Moteur de recherche ({0} = ce qui est tapé).</summary>
     public string SearchUrl { get; set; } = "https://duckduckgo.com/?q={0}";
 
+    /// <summary>Tes raccourcis de recherche, ajoutés dans la bulle des réglages.</summary>
+    public List<SearchShortcut> Shortcuts { get; set; } = new();
+
     public static AppSettings Load()
     {
         try

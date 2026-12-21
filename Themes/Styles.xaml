@@ -199,6 +199,39 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     </Style>
 
+    <!-- Petit champ de texte d'une bulle ; Tag = exemple affiché en gris quand il est vide -->
+    <Style x:Key="SmallField" TargetType="TextBox">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource LabelBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource GlassFillBrush}" BorderBrush="{DynamicResource GlassBorderBrush}">
+                        <Grid>
+                            <TextBlock x:Name="Example" Visibility="Collapsed" Margin="8,0" VerticalAlignment="Center"
+                                       Text="{TemplateBinding Tag}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Example" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusRingBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Interrupteur, comme dans les réglages d'Apple : texte à gauche, piste arrondie et rond blanc qui glisse -->
     <Style x:Key="ToggleSwitch" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />

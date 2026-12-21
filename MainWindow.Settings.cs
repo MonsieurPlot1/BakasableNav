@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace BakasableNav;
 
 /// <summary>
-/// Couleur du navigateur : fenêtre de bienvenue au premier lancement, et bulle des réglages (⚙)
+/// Bulle des réglages (⚙) et couleur du navigateur : fenêtre de bienvenue au premier lancement, puis la bulle
 /// pour la changer à tout moment. Le calcul des couleurs est dans Core/Accent.cs.
 /// </summary>
 public partial class MainWindow
@@ -55,6 +55,9 @@ public partial class MainWindow
         // Le clic qui vient de fermer la bulle ne doit pas la rouvrir aussitôt.
         if (DateTime.UtcNow - _settingsPopupClosedAt < TimeSpan.FromMilliseconds(300)) return;
         SettingsColorPicker.Show(Accent.Current, Accent.FromHex(_settings.CustomAccentColor));
+        ResetShortcutForm();
+        // Petit écran : la bulle défile au lieu de dépasser.
+        SettingsScroll.MaxHeight = Math.Max(300, SystemParameters.WorkArea.Height - 160);
         SettingsPopup.IsOpen = true;
     }
 
