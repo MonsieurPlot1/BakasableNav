@@ -23,7 +23,9 @@
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Border x:Name="WindowFrame" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0">
+    <!-- Fond teinté très légèrement de la couleur choisie (barre du haut et onglets) -->
+    <Border x:Name="WindowFrame" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0"
+            Background="{DynamicResource TintBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -132,6 +134,9 @@
                         </Button>
                         <Button x:Name="GameModeButton" Style="{StaticResource ToolbarButton}"
                                 Content="&#xE7FC;" Click="GameMode_Click" />
+                        <Button x:Name="SettingsButton" Style="{StaticResource ToolbarButton}"
+                                Content="&#xE713;" Click="Settings_Click" ToolTip="Réglages"
+                                AutomationProperties.Name="Réglages" />
                     </StackPanel>
                 </Border>
 
@@ -383,6 +388,44 @@
                                        Text="Si un site ne marche plus bien, coupe le blocage pour lui seul : la page se recharge." />
 
                             <TextBlock x:Name="AdBlockStatus" Margin="0,12,0,0" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Path Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right"
+                          Margin="0,0,35,0" Data="M0,10 L9,0.5 L18,10"
+                          Fill="{DynamicResource PopoverBrush}" Stroke="{DynamicResource PopoverBorderBrush}"
+                          StrokeThickness="1" />
+                </Grid>
+            </Popup>
+
+            <!-- Bulle des réglages : couleur du navigateur (avec le mélangeur) -->
+            <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsButton}"
+                   Placement="Bottom" HorizontalOffset="-240" VerticalOffset="4"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Grid Margin="16,0,16,28">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="9" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="1" CornerRadius="14" Background="{DynamicResource PopoverBrush}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.3" Color="Black" />
+                        </Border.Effect>
+                    </Border>
+
+                    <Border Grid.Row="1" Width="300" CornerRadius="14" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
+                        <StackPanel Margin="16,12,16,14">
+                            <TextBlock Text="Réglages" FontSize="13" FontWeight="Bold" />
+
+                            <TextBlock Text="Couleur du navigateur" Margin="0,12,0,8" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryLabelBrush}" />
+                            <local:ColorPicker x:Name="SettingsColorPicker" Columns="5" />
+
+                            <Border Height="1" Margin="0,14,0,10" Background="{DynamicResource SeparatorBrush}" />
+                            <TextBlock x:Name="SettingsVersionText" FontSize="11"
                                        Foreground="{DynamicResource SecondaryLabelBrush}" />
                         </StackPanel>
                     </Border>

@@ -4,7 +4,7 @@
     <!--
         Couleurs du thème clair (Windows en mode clair).
         Textes en noir translucide (85 %, 60 %), groupes de boutons en « verre » blanc.
-        L'accent sable est plus foncé qu'en mode sombre pour rester lisible sur fond clair.
+        L'accent (la couleur choisie) est foncé au besoin pour rester lisible sur fond clair.
         Même liste de clés que Dark.xaml.
     -->
     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F3F3F3" />
@@ -22,9 +22,12 @@
     <SolidColorBrush x:Key="SelectedTabBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="FieldFocusedBrush" Color="#FFFFFF" />
 
-    <SolidColorBrush x:Key="AccentBrush" Color="#A87A2A" />
+    <!-- Couleur du navigateur : valeurs de départ, remplacées par la couleur choisie (voir Core/Accent.cs) -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#0A84FF" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="FocusRingBrush" Color="#99A87A2A" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#0A84FF" />
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#990A84FF" />
+    <SolidColorBrush x:Key="TintBrush" Color="#1A0A84FF" />
 
     <SolidColorBrush x:Key="WarningBrush" Color="#C93400" />
     <SolidColorBrush x:Key="WarningFillBrush" Color="#1FC93400" />

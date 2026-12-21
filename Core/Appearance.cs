@@ -73,6 +73,7 @@ internal static class Appearance
         if (index >= 0) dictionaries[index] = colors;
         else dictionaries.Insert(0, colors);
 
+        Accent.Apply(); // la couleur choisie, version claire ou sombre (voir Accent.cs)
         Changed?.Invoke();
     }
 }

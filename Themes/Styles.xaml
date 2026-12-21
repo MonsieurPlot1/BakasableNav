@@ -6,7 +6,7 @@
         - coins arrondis « concentriques » (un bouton dans un groupe arrondi garde la même courbe) ;
         - boutons d'icônes sans cadre, regroupés dans des pilules en « verre » ;
         - état survolé, appuyé et désactivé toujours visibles ;
-        - anneau de focus couleur sable quand on navigue au clavier (touche Tab).
+        - anneau de focus dans la couleur choisie quand on navigue au clavier (touche Tab).
         Les couleurs viennent de Light.xaml ou Dark.xaml (DynamicResource : elles changent avec Windows).
     -->
 

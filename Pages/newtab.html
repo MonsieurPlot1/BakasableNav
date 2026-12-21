@@ -5,17 +5,20 @@
 <meta name="color-scheme" content="light dark">
 <title>Nouvel onglet</title>
 <style>
-  /* Clair ou sombre selon Windows (le navigateur transmet le réglage à la page). */
+  /* Clair ou sombre selon Windows (le navigateur transmet le réglage à la page).
+     --accent (surfaces), --on-accent (texte dessus), --accent-text (icônes sur le fond) et --ring :
+     la couleur choisie, ajoutée par le navigateur (voir plus bas). */
   :root {
     --bg: #F5F5F7; --text: rgba(0,0,0,.85); --muted: rgba(0,0,0,.6);
     --field: #FFFFFF; --field-line: rgba(0,0,0,.09); --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
-    --accent: #A87A2A; --ring: rgba(168,122,42,.45); --chip: rgba(0,0,0,.045);
+    --accent: #0A84FF; --on-accent: #FFFFFF; --accent-text: #0A84FF; --ring: rgba(10,132,255,.45);
+    --chip: rgba(0,0,0,.045);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #1C1C1E; --text: rgba(255,255,255,.85); --muted: rgba(255,255,255,.55);
       --field: rgba(255,255,255,.07); --field-line: rgba(255,255,255,.1); --shadow: none;
-      --accent: #E3B969; --ring: rgba(227,185,105,.5); --chip: rgba(255,255,255,.06);
+      --chip: rgba(255,255,255,.06);
     }
   }
 
@@ -30,7 +33,7 @@
 
   .mark {
     width: 64px; height: 64px; margin: 0 auto; border-radius: 15px;
-    background: #E3B969; color: #0F1012;
+    background: var(--accent); color: var(--on-accent);
     display: grid; place-items: center;
     font: 700 34px "Segoe UI Variable Display", "Segoe UI", sans-serif;
   }
@@ -58,8 +61,9 @@
     padding: 5px 12px; border-radius: 999px; background: var(--chip);
     color: var(--muted); font-size: 12px;
   }
-  li svg { width: 12px; height: 12px; color: var(--accent); flex: none; }
+  li svg { width: 12px; height: 12px; color: var(--accent-text); flex: none; }
 </style>
+<style id="accent">/*BAKASABLE_ACCENT*/</style>
 </head>
 <body>
   <main>

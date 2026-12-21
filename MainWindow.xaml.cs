@@ -43,7 +43,10 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // La couleur choisie, avant que la fenêtre se dessine (pas d'éclair de la couleur par défaut).
+        Accent.Set(Accent.FromHex(_settings.AccentColor) ?? Accent.Default);
         InitializeComponent();
+        InitAccent();
         TabStrip.ItemsSource = _tabs;
 
         _downloads = new DownloadManager(_settings);
@@ -118,6 +121,7 @@ public partial class MainWindow : Window
             }
             _sleepTimer.Start();
             InitUpdater();
+            _ = Dispatcher.InvokeAsync(ShowWelcomeIfNeeded, DispatcherPriority.Background);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -150,9 +154,21 @@ public partial class MainWindow : Window
     {
         if (_env == null || !Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)) return;
         e.Response = uri.AbsolutePath == "/newtab.html" && NewTabPage.Length > 0
-            ? _env.CreateWebResourceResponse(new MemoryStream(NewTabPage, writable: false), 200, "OK",
+            ? _env.CreateWebResourceResponse(new MemoryStream(NewTabPageWithAccent(), writable: false), 200, "OK",
                 "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
             : _env.CreateWebResourceResponse(null, 404, "Not Found", "Content-Type: text/plain");
+    }
+
+    // La page Nouvel onglet, dans la couleur choisie.
+    private static byte[] NewTabPageWithAccent() =>
+        System.Text.Encoding.UTF8.GetBytes(
+            System.Text.Encoding.UTF8.GetString(NewTabPage).Replace("/*BAKASABLE_ACCENT*/", AccentCss()));
+
+    private static string AccentCss()
+    {
+        var a = Accent.Shown;
+        return $":root{{--accent:{Accent.ToHex(Accent.Current)};--on-accent:{Accent.ToHex(Accent.OnShown)};" +
+               $"--accent-text:{Accent.ToHex(a)};--ring:rgba({a.R},{a.G},{a.B},.45)}}";
     }
 
     private async Task<BrowserTab> CreateTabAsync(string? url, bool activate)
@@ -579,7 +595,7 @@ public partial class MainWindow : Window
 
     private void UpdateGameModeButton()
     {
-        Paint(GameModeButton, _settings.GameMode ? "AccentBrush" : "SecondaryLabelBrush");
+        Paint(GameModeButton, _settings.GameMode ? "AccentTextBrush" : "SecondaryLabelBrush");
         GameModeButton.ToolTip = _settings.GameMode
             ? "Mode jeu activé : les onglets cachés s'endorment après 10 s (celui qui joue du son est seulement allégé). Quand tu réduis la fenêtre, le navigateur passe en priorité basse et rend sa mémoire à Windows."
             : "Mode jeu désactivé : les onglets cachés s'endorment après 5 min.";
@@ -706,7 +722,7 @@ public partial class MainWindow : Window
         bool kept = host != null && SiteHelper.IsKept(host, _settings.KeptSites);
         KeepButton.IsEnabled = host != null;
         KeepButton.Content = kept ? "\uE735" : "\uE734"; // étoile pleine / vide
-        Paint(KeepButton, kept ? "AccentBrush" : "LabelBrush");
+        Paint(KeepButton, kept ? "AccentTextBrush" : "LabelBrush");
         KeepButton.ToolTip = host == null
             ? "Garder un site : tu y restes connecté"
             : kept
@@ -768,7 +784,7 @@ public partial class MainWindow : Window
         var progress = _downloads.OverallProgress;
         int running = _downloads.Items.Count(i => i.State == DownloadState.Downloading);
 
-        Paint(DownloadsButton, running > 0 ? "AccentBrush" : "LabelBrush");
+        Paint(DownloadsButton, running > 0 ? "AccentTextBrush" : "LabelBrush");
         DownloadsProgressTrack.Visibility = progress.HasValue ? Visibility.Visible : Visibility.Collapsed;
         DownloadsProgressFill.Width = DownloadsProgressTrack.Width * Math.Clamp(progress ?? 0, 0, 1);
         DownloadsButton.ToolTip = running switch

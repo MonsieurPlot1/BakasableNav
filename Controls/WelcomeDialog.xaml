@@ -1,0 +1,45 @@
+<Window x:Class="BakasableNav.WelcomeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:BakasableNav"
+        Title="Bienvenue dans Bakasable Nav"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner"
+        Foreground="{DynamicResource LabelBrush}"
+        FontFamily="{StaticResource TextFont}" FontSize="13">
+
+    <!--
+        Premier lancement : on choisit la couleur du navigateur.
+        Le navigateur, derrière, se repeint en direct à chaque clic.
+    -->
+    <Grid Margin="28,20,28,36">
+        <Border CornerRadius="18" Background="{DynamicResource PopoverBrush}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="36" ShadowDepth="12" Direction="270" Opacity="0.35" Color="Black" />
+            </Border.Effect>
+        </Border>
+
+        <Border Width="384" CornerRadius="18" Padding="26,26,26,22" BorderThickness="1"
+                Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
+            <StackPanel>
+                <Border Width="56" Height="56" CornerRadius="13" Background="{DynamicResource AccentBrush}"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="B" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="30"
+                               Foreground="{DynamicResource OnAccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Margin="0,16,0,0" Text="Bienvenue dans Bakasable Nav" TextAlignment="Center"
+                           FontFamily="{StaticResource DisplayFont}" FontSize="19" FontWeight="SemiBold" />
+                <TextBlock Margin="0,6,0,0" TextAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource SecondaryLabelBrush}"
+                           Text="Choisis la couleur de ton navigateur. Tu pourras la changer quand tu veux avec le bouton ⚙ en haut à droite." />
+
+                <local:ColorPicker x:Name="Picker" Columns="9" Margin="0,18,0,0" HorizontalAlignment="Center" />
+
+                <Button Style="{StaticResource AccentPillButton}" Margin="0,22,0,0" HorizontalAlignment="Stretch"
+                        Content="C'est parti" IsDefault="True" Click="Done_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

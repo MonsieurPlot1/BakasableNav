@@ -23,9 +23,9 @@
         <Border Width="300" CornerRadius="18" Padding="22,24,22,18" BorderThickness="1"
                 Background="{DynamicResource PopoverBrush}" BorderBrush="{DynamicResource PopoverBorderBrush}">
             <StackPanel>
-                <Border Width="52" Height="52" CornerRadius="12" Background="#E3B969" HorizontalAlignment="Center">
+                <Border Width="52" Height="52" CornerRadius="12" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Center">
                     <TextBlock Text="B" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="28"
-                               Foreground="#0F1012" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <TextBlock x:Name="TitleText" Margin="0,14,0,0" FontSize="13" FontWeight="Bold"
                            TextAlignment="Center" TextWrapping="Wrap" />

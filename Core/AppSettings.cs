@@ -25,6 +25,12 @@ public sealed class AppSettings
     /// <summary>Sites où le bloqueur de pubs est en pause (le site ne marchait pas bien avec).</summary>
     public HashSet<string> AdBlockPausedSites { get; set; } = new();
 
+    /// <summary>Couleur du navigateur (« #0A84FF »). Vide : pas encore choisie, on la demande au lancement.</summary>
+    public string? AccentColor { get; set; }
+
+    /// <summary>Dernière couleur faite avec le mélangeur, gardée même si on repasse sur une couleur toute prête.</summary>
+    public string? CustomAccentColor { get; set; }
+
     /// <summary>Moteur de recherche ({0} = ce qui est tapé).</summary>
     public string SearchUrl { get; set; } = "https://duckduckgo.com/?q={0}";
 

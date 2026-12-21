@@ -4,7 +4,7 @@
     <!--
         Couleurs du thème sombre (Windows en mode sombre).
         Inspiré des couleurs système d'Apple : textes en blanc translucide (85 %, 55 %),
-        séparateurs et remplissages très légers, accent couleur sable utilisé avec parcimonie.
+        séparateurs et remplissages très légers, accent (la couleur choisie) utilisé avec parcimonie.
         Même liste de clés que Light.xaml : on remplace l'un par l'autre quand Windows change de mode.
     -->
     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#202020" />
@@ -22,9 +22,12 @@
     <SolidColorBrush x:Key="SelectedTabBrush" Color="#29FFFFFF" />
     <SolidColorBrush x:Key="FieldFocusedBrush" Color="#2C2C2E" />
 
-    <SolidColorBrush x:Key="AccentBrush" Color="#E3B969" />
-    <SolidColorBrush x:Key="OnAccentBrush" Color="#1C1C1E" />
-    <SolidColorBrush x:Key="FocusRingBrush" Color="#B3E3B969" />
+    <!-- Couleur du navigateur : valeurs de départ, remplacées par la couleur choisie (voir Core/Accent.cs) -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#0A84FF" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#0A84FF" />
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#B30A84FF" />
+    <SolidColorBrush x:Key="TintBrush" Color="#1F0A84FF" />
 
     <SolidColorBrush x:Key="WarningBrush" Color="#FF9F0A" />
     <SolidColorBrush x:Key="WarningFillBrush" Color="#26FF9F0A" />

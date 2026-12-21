@@ -24,6 +24,11 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
   - effet verre Mica de Windows 11 ;
   - thème **clair ou sombre qui suit Windows**.
   - Les polices et icônes d'Apple ne sont autorisées que sur les appareils Apple : le navigateur utilise donc celles de Windows (Segoe UI Variable, Segoe Fluent Icons).
+- **Couleur au choix** 🎨 : au premier lancement, tu choisis la couleur du navigateur.
+  - Huit couleurs sont proposées : bleu, violet, rose, rouge, orange, vert, turquoise et graphite.
+  - Tu peux aussi fabriquer la tienne avec le **mélangeur** : carré de nuances, barre des teintes, ou code couleur (#3A7BFF).
+  - Elle colore les boutons actifs, les pastilles, les interrupteurs et la page Nouvel onglet. Elle teinte légèrement la barre et les onglets, et elle sert aussi pour l'icône dans la barre des tâches.
+  - Le bouton ⚙ **Réglages** la change à tout moment, en direct.
 - **Pisteurs bloqués** : protection stricte du moteur.
 - **Bloqueur de pubs** 🛡 : les demandes vers les serveurs de pubs et de pistage sont refusées.
   - Il utilise les listes EasyList, EasyPrivacy et Liste FR, téléchargées au premier lancement depuis easylist.to puis mises à jour tous les 4 jours.
